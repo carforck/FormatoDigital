@@ -292,7 +292,7 @@ export function PlantillaGasto({ datos, codigoDoc, editar, firmar, resaltar, emp
 
         {/* Pie sin «Página X de Y»: el número real de páginas depende de la impresora y el papel */}
         <div className="mt-8 flex justify-between border-t border-slate-200 pt-2 text-[9.5px] text-slate-500 print:mt-4">
-          <span>Documento emitido por el Sistema de Gestión de SOTEC</span>
+          <span>Documento emitido por el Sistema de Gestión{empresa?.nombre ? ` de ${empresa.nombre}` : ""}</span>
           <span>Hoja 1 · Formato{conSoporte.length ? ` · ${conSoporte.length} soporte${conSoporte.length === 1 ? "" : "s"} anexo${conSoporte.length === 1 ? "" : "s"}` : ""}</span>
         </div>
         <PieContacto tipo="gasto" empresa={empresa} className="text-[9.5px] text-slate-600" />
@@ -326,7 +326,7 @@ export function PlantillaGasto({ datos, codigoDoc, editar, firmar, resaltar, emp
             })}
           </div>
           <div className="mt-8 flex justify-between border-t border-slate-200 pt-2 text-[9.5px] text-slate-500">
-            <span>Documento emitido por el Sistema de Gestión de SOTEC</span>
+            <span>Documento emitido por el Sistema de Gestión{empresa?.nombre ? ` de ${empresa.nombre}` : ""}</span>
             <span>Hoja {h + 2} · Soportes</span>
           </div>
           <PieContacto tipo="gasto" empresa={empresa} className="text-[9.5px] text-slate-600" />

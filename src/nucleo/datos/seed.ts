@@ -36,13 +36,19 @@ export const CLIENTES_SEED: Cliente[] = [
   { id: "c-tango", nit: "900.300.400-2", nombre: "Constructora Horizonte Azul", direccion: "Bocagrande, Cartagena", contacto: "Arq. Laura Méndez", cargo: "Residente de obra", correo: "obra@horizonteazul.example", telefono: "3001112233", sitio: "Hotel Brisas del Mar" },
   { id: "c-puerto", nit: "900.500.600-3", nombre: "Centro Logístico Bahía", direccion: "Mamonal Km 5, Cartagena", contacto: "Jorge Salcedo", cargo: "Jefe de seguridad", correo: "seguridad@logisticabahia.example", telefono: "3014445566", sitio: "Patio 2" },
   { id: "c-conj", nit: "900.700.800-4", nombre: "Conjunto Residencial Los Robles", direccion: "Barrio Los Robles, Cartagena", contacto: "Patricia Ríos", cargo: "Administradora", correo: "admin@losrobles.example", telefono: "3157778899", sitio: "Portería principal" },
-  // Sitio donde SOTEC presta servicios para Fortox (ficticio): su proyecto es de tipo «Servicios Fortox»
+  // Sitio donde la empresa de la demo presta servicios para Fortox (ficticio): su proyecto es de tipo «Servicios Fortox»
   { id: "c-mirador", nit: "900.900.100-5", nombre: "Centro Comercial Mirador de la Bahía", direccion: "Av. Pedro de Heredia, Cartagena", contacto: "Luis Arrieta Gómez", cargo: "Supervisor de seguridad", correo: "seguridad@miradorbahia.example", telefono: "3209990011", sitio: "Cuarto de monitoreo" },
 ];
 
-/** Configuración de SOTEC (prefijos RT, PT, LG, COT, CC, PRY); también es la base del modo empresa. */
+/**
+ * Empresa ficticia de la demo (marca ControlOne). SOTEC solo aparece en el modo empresa, con
+ * los datos que su administración guarda en Configuración.
+ */
+export const EMPRESA_DEMO = "ControlOne Demo";
+
+/** Configuración de la demo (prefijos RT, PT, LG, COT, CC, PRY), con empresa, NIT y banco ficticios. */
 export const CONFIG_SEED: Config = {
-  empresa: "SOTEC",
+  empresa: EMPRESA_DEMO,
   nit: "900.000.000-0",
   ciudad: "Cartagena de Indias",
   prefijoReporte: "RT",
@@ -57,10 +63,26 @@ export const CONFIG_SEED: Config = {
   banco: "Banco de Ejemplo",
   tipoCuenta: "Ahorros",
   numeroCuenta: "000-000000-00",
-  titularCuenta: "SOTEC",
+  titularCuenta: EMPRESA_DEMO,
 };
 
-/** Proyectos de ejemplo: SOTEC trabaja por proyecto y por cliente (todos ficticios). */
+/**
+ * Configuración con la que arranca el espacio de una empresa real: solo los prefijos y reglas por
+ * defecto; sin nombre, NIT, ciudad ni datos bancarios (la administración los completa en
+ * Configuración; mientras tanto se muestra el nombre de la organización).
+ */
+export const CONFIG_VACIA: Config = {
+  ...CONFIG_SEED,
+  empresa: "",
+  nit: "",
+  ciudad: "",
+  banco: "",
+  tipoCuenta: "",
+  numeroCuenta: "",
+  titularCuenta: "",
+};
+
+/** Proyectos de ejemplo: la empresa de la demo trabaja por proyecto y por cliente (todos ficticios). */
 export function proyectosSeed(): Proyecto[] {
   const p = (n: number, x: Omit<Proyecto, "id" | "codigo" | "consecutivo" | "creado" | "actualizado" | "historial">): Proyecto => ({
     id: `p-${n}`,
@@ -80,7 +102,7 @@ export function proyectosSeed(): Proyecto[] {
     // Proyecto de tipo «Servicios Fortox»: sus reportes salen en el formato de Fortox (@/nucleo/variantes).
     // Es de 2025 para no mover los consecutivos de proyecto de 2026.
     {
-      ...p(12, { nombre: "Servicios Fortox · CCTV centro comercial", tipo: "Servicios Fortox", clienteId: "c-mirador", sitio: "Cuarto de monitoreo", responsableId: "u-sup", fechaInicio: "2025-11-03", estado: "activo", descripcion: "Mantenimiento de CCTV y alarmas que SOTEC ejecuta para Fortox en el centro comercial: los reportes salen en el formato de Fortox." }),
+      ...p(12, { nombre: "Servicios Fortox · CCTV centro comercial", tipo: "Servicios Fortox", clienteId: "c-mirador", sitio: "Cuarto de monitoreo", responsableId: "u-sup", fechaInicio: "2025-11-03", estado: "activo", descripcion: "Mantenimiento de CCTV y alarmas que la empresa ejecuta para Fortox en el centro comercial: los reportes salen en el formato de Fortox." }),
       codigo: "PRY-012-25",
     },
   ];
@@ -97,7 +119,7 @@ const PROYECTO_DE: Record<string, string> = {
   "d-rq-0": "p-1", "d-rq-1": "p-5",
 };
 
-/** Cuentas de cobro de ejemplo: SOTEC le cobra a sus clientes por servicios ya cerrados. */
+/** Cuentas de cobro de ejemplo: la empresa de la demo le cobra a sus clientes por servicios ya cerrados. */
 export function cuentasSeed(): CuentaCobro[] {
   return [
     {
@@ -532,9 +554,9 @@ export function notificacionesSeed(): Notificacion[] {
     { id: "n1", para: "supervisor", texto: "Andrés Camacho envió el permiso PT-005-26 a revisión", docId: "d-pt-3", fecha: "2026-10-20T07:45:00", leida: false },
     { id: "n2", para: "supervisor", texto: "Andrés Camacho envió el reporte RT-009-26 a revisión", docId: "d-rt-7", fecha: "2026-10-17T15:20:00", leida: false },
     { id: "n3", para: "u-tec1", texto: "Tu reporte RT-007-26 fue rechazado: falta detallar las recomendaciones", docId: "d-rt-5", fecha: "2026-09-25T11:00:00", leida: false },
-    { id: "n6", para: "u-cli", texto: "SOTEC compartió la cotización COT-002-26 para tu firma", docId: "d-cot-1", fecha: "2026-10-15T15:05:00", leida: false },
-    { id: "n5", para: "u-cli", texto: "SOTEC aprobó el reporte RT-011-26 y está pendiente de tu firma", docId: "d-rt-9", fecha: "2026-10-20T11:05:00", leida: false },
-    { id: "n4", para: "cliente", texto: "SOTEC compartió el reporte RT-001-26 para tu firma", docId: "d-rt-clay", fecha: "2026-05-26T12:00:00", leida: true },
+    { id: "n6", para: "u-cli", texto: `${EMPRESA_DEMO} compartió la cotización COT-002-26 para tu firma`, docId: "d-cot-1", fecha: "2026-10-15T15:05:00", leida: false },
+    { id: "n5", para: "u-cli", texto: `${EMPRESA_DEMO} aprobó el reporte RT-011-26 y está pendiente de tu firma`, docId: "d-rt-9", fecha: "2026-10-20T11:05:00", leida: false },
+    { id: "n4", para: "cliente", texto: `${EMPRESA_DEMO} compartió el reporte RT-001-26 para tu firma`, docId: "d-rt-clay", fecha: "2026-05-26T12:00:00", leida: true },
   ];
 }
 

@@ -21,7 +21,7 @@ const puppeteer = require("puppeteer-core");
 
 const BASE = (process.env.BASE || "http://localhost:3100").replace(/\/$/, "");
 const SOLO = process.env.SOLO; // "flujo" | "responsive" | "controles" | "magno" | "proyectos" | "crud" | "equipos" | "navegacion" | "comercial" | "impresion" | "campo" | "revision" | "variantes" | "listas" | "epp" | "paginacion" | "logos" | "asistente" | "requerimiento" | "relaciones" | "clientes" | "acta"
-const CLAVE = "sotec-demo-v11";
+const CLAVE = "sotec-demo-v12";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function chrome() {
@@ -2431,7 +2431,7 @@ async function epp(b, errores) {
   ok(h.includes("Andrés Camacho Ruiz"), "el trabajador se prellena con el usuario");
 
   // 2. Asistente completo
-  await clic(p, "Sede SOTEC");
+  await clic(p, "Sede principal");
   await sinProyecto(p);
   await clic(p, "Andrés Camacho Ruiz");
   await responder(p, "1000000009");
@@ -2472,7 +2472,7 @@ async function epp(b, errores) {
   h = await hoja();
   ok(h.includes("Casco de seguridad") && h.includes("Guantes dieléctricos") && h.includes("Botas dieléctricas") && h.includes("Total de unidades entregadas: 3"), "la tabla trae los 3 elementos marcados");
   ok((h.match(/Ingreso/g) || []).length >= 3, "el motivo «Ingreso» queda en cada elemento");
-  ok(h.includes("Sede SOTEC") && h.includes("1000000009"), "área y cédula en el formato");
+  ok(h.includes("Sede principal") && h.includes("1000000009"), "área y cédula en el formato");
 
   // 2b. Selector «Formato»: la matriz de La Clay y de vuelta a SOTEC, con los mismos datos
   await p.select('select[aria-label="Formato del documento"]', "laclay");
@@ -3298,12 +3298,12 @@ async function relaciones(b, errores) {
   const cliEpp = s.clientes.find((c) => c.nombre === CLI_EPP);
   ok(ep && cliEpp && ep.clienteId === cliEpp.id, `EPP ${ep && ep.codigo}: el cliente nuevo queda en el directorio y enlazado`);
   await ir("/app/nuevo/epp", 900);
-  await clic(p, "Sede SOTEC");
+  await clic(p, "Sede principal");
   await sinProyecto(p);
   await clic(p, "Guardar borrador");
   const sedeId = await alDetalle();
   s = await estado();
-  ok(s.documentos.find((d) => d.id === sedeId)?.clienteId === "" && !s.clientes.some((c) => /sede sotec/i.test(c.nombre)), "EPP para «Sede SOTEC» (área interna): no crea un cliente");
+  ok(s.documentos.find((d) => d.id === sedeId)?.clienteId === "" && !s.clientes.some((c) => /sede principal/i.test(c.nombre)), "EPP para «Sede principal» (área interna): no crea un cliente");
 
   // 4. Reporte para un cliente nuevo (sin proyectos): «＋ Proyecto nuevo» destacado → nombre y sitio
   const CLI_RT = "Granja Ficticia El Roble";

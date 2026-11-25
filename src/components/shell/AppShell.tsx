@@ -398,6 +398,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {demo.errorGuardado}
         </div>
       )}
+      {/* Empresa recién creada: arranca sin NIT ni datos bancarios (no los de ejemplo); la administración los completa */}
+      {demo.modo === "empresa" && demo.listo && usuario.rol === "admin" && (!demo.config.nit?.trim() || !demo.config.banco?.trim()) && !path.startsWith("/app/config") && (
+        <div role="status" data-falta-config className="print:hidden border-b border-sky-200 bg-sky-50 px-4 py-2 text-center text-xs text-sky-900">
+          Falta configurar los datos de la empresa (NIT, ciudad y datos bancarios para las cuentas de cobro).{" "}
+          <Link href="/app/config" className="font-semibold underline">
+            Completar en Configuración
+          </Link>
+        </div>
+      )}
 
       {/* Barra lateral */}
       <aside
@@ -465,8 +474,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             <button
               onClick={() => {
-                demo.salir();
-                router.push("/acceso");
+                if (demo.salir()) router.push("/acceso");
               }}
               className="rounded-md p-1.5 text-white/50 hover:bg-white/10 hover:text-white"
               aria-label={empresa ? "Cerrar sesión" : "Salir"}
@@ -619,8 +627,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </Link>
                 <button
                   onClick={() => {
-                    demo.salir();
-                    router.push("/acceso");
+                    if (demo.salir()) router.push("/acceso");
                   }}
                   className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-slate-600 hover:bg-slate-50"
                 >

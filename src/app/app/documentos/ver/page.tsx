@@ -116,7 +116,9 @@ function Detalle() {
   const correoCliente = datosLibres.correo || cliente?.correo || "";
   const telCliente = datosLibres.telefono || cliente?.telefono || "";
   const interno = u.rol !== "cliente";
-  const pedirFirma = interno && doc.tipo === "reporte" && doc.estado === "aprobado" && !doc.datos.firmaCliente;
+  // Firma por enlace: solo en la demo. En el modo empresa el enlace vive en el espacio privado de la
+  // organización y /firmar (sin sesión) no lo puede leer; allí se usa la firma del cliente en sitio.
+  const pedirFirma = demo.modo === "demo" && interno && doc.tipo === "reporte" && doc.estado === "aprobado" && !doc.datos.firmaCliente;
   const cuenta = doc.tipo === "reporte" ? demo.cuentaDeReporte(doc.id) : undefined;
   const puedeCobrar = doc.tipo === "reporte" && (doc.estado === "aprobado" || doc.estado === "cerrado") && !cuenta && puede(u.rol, "cobros");
   const empresa = demo.config.empresa;

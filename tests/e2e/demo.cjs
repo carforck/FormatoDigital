@@ -93,7 +93,7 @@ async function flujo(b, errores) {
   console.log("\n— Flujo por roles");
   const p = await nuevaPagina(b, errores);
   await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
 
@@ -174,7 +174,7 @@ async function responsive(b, errores) {
     "/app/proyectos", "/app/proyectos/ver?id=p-1", "/app/proyectos/editar", "/app/nuevo/cotizacion", "/app/nuevo/reporte?proyecto=p-2", "/app/documentos/ver?id=d-cot-0", "/app/cobros/nueva?proyecto=p-1"];
   const ANCHOS = [320, 375, 414, 768, 1024, 1280, 1440, 1920];
   const p = await nuevaPagina(b, errores);
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   await clic(p, "Administrador");
@@ -200,7 +200,7 @@ async function controles(b, errores) {
   console.log("\n— Controles del shell");
   const p = await nuevaPagina(b, errores);
   await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   await clic(p, "Administrador");
@@ -310,7 +310,7 @@ async function magno(b, errores) {
   console.log("\n— Pedidos de Magno: fotos, firma por enlace, envío y cuenta de cobro");
   const p = await nuevaPagina(b, errores);
   await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
 
@@ -452,7 +452,7 @@ async function proyectos(b, errores) {
   console.log("\n— Proyectos: cliente y proyecto en cada formato, cotización y portal del cliente");
   const p = await nuevaPagina(b, errores);
   await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   await clic(p, "Administrador");
@@ -660,7 +660,7 @@ async function crud(b, errores) {
   console.log("\n— CRUD: clientes y cotizaciones (duplicar y eliminar borrador)");
   const p = await nuevaPagina(b, errores);
   await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   await clic(p, "Administrador");
@@ -726,7 +726,7 @@ async function equipos(b, errores) {
   console.log("\n— Equipos: inventario por cliente y sistema, historial de reportes y CRUD por rol");
   const p = await nuevaPagina(b, errores);
   await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   await clic(p, "Técnico de campo");
@@ -961,7 +961,7 @@ async function navegacion(b, errores) {
   await p.goto(`${BASE}/`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
-  await p.evaluate(() => [...document.querySelectorAll("a")].find((a) => a.getAttribute("href") === "/acceso").click());
+  await p.evaluate(() => [...document.querySelectorAll("a")].find((a) => a.getAttribute("href") === "/acceso?modo=demo").click());
   await esperar(() => location.pathname.startsWith("/acceso"));
   await sleep(500);
   ok(!(await texto()).includes("Continuar como"), "sin sesión, /acceso solo ofrece elegir perfil");
@@ -973,7 +973,7 @@ async function navegacion(b, errores) {
   await sleep(500);
   ok(ruta() === "/", "«Volver al sitio» lleva a la landing");
   ok((await atras()) === "/app", "desde la landing, «atrás» regresa a la app con la sesión");
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await sleep(400);
   await clic(p, "Continuar como Gerencia", "a");
   await esperar(() => location.pathname === "/app");
@@ -1164,7 +1164,7 @@ async function logos(b, errores) {
     window.print = () => {};
   });
   await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   await clic(p, "Administrador");
@@ -1293,7 +1293,7 @@ async function campo(b, errores) {
   console.log("\n— Campo: firma del cliente en sitio, retirar para corregir, galería y clientes nuevos");
   const p = await nuevaPagina(b, errores);
   await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   await clic(p, "Técnico de campo");
@@ -1468,7 +1468,7 @@ async function campo(b, errores) {
   await ir("/app/revision");
   ok((await texto()).includes(codRet), "la bandeja muestra el reporte reenviado");
   const p2 = await nuevaPagina(b, errores);
-  await p2.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p2.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   // Otra pestaña/equipo deja el reporte retirado (el técnico lo retiró desde su celular)
   await p2.evaluate(
     (k, id) => {
@@ -1624,7 +1624,7 @@ async function pie(b, errores) {
     window.print = () => {};
   });
   await p.setViewport({ width: 1280, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   await clic(p, "Administrador");
@@ -1763,7 +1763,7 @@ async function impresion(b, errores) {
     window.print = () => window.__impresiones++;
   });
   await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   await clic(p, "Administrador");
@@ -1849,7 +1849,7 @@ async function comercial(b, errores) {
   console.log("\n— Comercial solo para la administración: cotizaciones y cuentas de cobro (técnico y SST no las ven)");
   const p = await nuevaPagina(b, errores);
   await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   await clic(p, "Técnico de campo");
@@ -2043,7 +2043,7 @@ async function variantes(b, errores) {
     window.print = () => window.__impresiones++;
   });
   await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   const capturas = process.env.VARIANTES_CAPTURAS;
@@ -2411,7 +2411,7 @@ async function epp(b, errores) {
     window.print = () => window.__impresiones++;
   });
   await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   const menu = () => p.evaluate(() => [...document.querySelectorAll("aside a")].map((a) => [a.getAttribute("href"), a.textContent.trim(), a.closest("div")?.parentElement?.textContent.includes("Gestión")]));
@@ -2646,7 +2646,7 @@ async function listas(b, errores) {
   console.log("\n— Listas: «＋ Agregar otro» en los formularios, 16 px en el celular y cliente pegado con su NIT");
   const p = await nuevaPagina(b, errores);
   await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   await clic(p, "Administrador");
@@ -2871,7 +2871,7 @@ async function asistente(b, errores) {
   console.log("\n— Asistente: anterior, corregir sin repetir, ir a la firma y empezar uno nuevo");
   const p = await nuevaPagina(b, errores);
   await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   await clic(p, "Técnico de campo");
@@ -2949,7 +2949,7 @@ async function landing(b, errores) {
   console.log("\n— Landing: vitrina de formatos independiente de la sesión");
   const p = await nuevaPagina(b, errores);
   await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   await p.evaluate((k) => {
@@ -2977,7 +2977,7 @@ async function paginacion(b, errores) {
   console.log("\n— Paginación y listas grandes");
   const p = await nuevaPagina(b, errores);
   await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   await clic(p, "Administrador");
@@ -3088,7 +3088,7 @@ async function revision(b, errores) {
   console.log("\n— Corregir en revisión: el autor edita lo enviado mientras nadie lo haya revisado");
   const p = await nuevaPagina(b, errores);
   await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   await clic(p, "Técnico de campo");
@@ -3187,7 +3187,7 @@ async function revision(b, errores) {
     await ir(`/app/nuevo/${d2.tipo}?id=${d2.id}`, 900);
     ok((await botones()).some((x) => x === "Guardar cambios"), `${d2.codigo} (${d2.tipo}) en revisión abre el generador con «Guardar cambios»`);
     const p2 = await nuevaPagina(b, errores);
-    await p2.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+    await p2.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
     await p2.evaluate(
       (k, id) => {
         const st = JSON.parse(localStorage.getItem(k));
@@ -3220,7 +3220,7 @@ async function relaciones(b, errores) {
   const p = await nuevaPagina(b, errores);
   p.setDefaultNavigationTimeout(120000);
   await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   const estado = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), CLAVE);
@@ -3363,7 +3363,7 @@ async function requerimiento(b, errores) {
   // Las rutas nuevas tardan en compilar la primera vez en el servidor de desarrollo
   p.setDefaultNavigationTimeout(120000);
   await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   const hoja = () => p.evaluate(() => [...document.querySelectorAll(".doc-print")].map((h) => h.innerText.replace(/\s+/g, " ")).join(" | "));
@@ -3524,7 +3524,7 @@ async function clientes(b, errores) {
   console.log("\n— Clientes: persona jurídica o natural, sin separadores sueltos");
   const p = await nuevaPagina(b, errores);
   await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   await clic(p, "Administrador");
@@ -3634,7 +3634,7 @@ async function acta(b, errores) {
   });
   p.setDefaultNavigationTimeout(120000);
   await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   const CLAVES = ["9137", "8642", "7315", "2468"];

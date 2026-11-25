@@ -2,14 +2,14 @@
 
 /* eslint-disable @next/next/no-img-element */
 /**
- * Ruta pública /acceso: dos entradas. (1) Iniciar sesión en el espacio de la empresa
- * (modo empresa, datos reales: demo.entrarEmpresa). (2) Demo corporativa sin credenciales:
- * elegir un perfil de @/nucleo/perfiles (demo.entrarComo) y caer en su pantalla inicial.
+ * Ruta pública /acceso, con dos vistas separadas. /acceso: inicio de sesión en el espacio de
+ * la empresa (modo empresa, datos reales: demo.entrarEmpresa). /acceso?modo=demo: demo
+ * corporativa sin credenciales, elegir un perfil de @/nucleo/perfiles (demo.entrarComo).
  * Si ya hay sesión abierta ofrece «Continuar como…».
  */
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -19,10 +19,12 @@ import {
   FileCheck2,
   Eye,
   EyeOff,
+  KeyRound,
   Loader2,
   Lock,
   PlayCircle,
   ShieldCheck,
+  UserRound,
 } from "lucide-react";
 
 import { asset } from "@/nucleo/rutas";
@@ -74,9 +76,22 @@ function Continuar({ nombre, rol }: { nombre: string; rol: string }) {
  * El inicio de sesión cambia al modo empresa y deja KEY_TRAS_LOGIN en sessionStorage; el
  * efecto espera a que el espacio cargue (demo.listo) para entrar a /app o mostrar el error.
  */
+/**
+ * Dos vistas separadas: /acceso → solo el inicio de sesión de la empresa (datos reales);
+ * /acceso?modo=demo → solo los perfiles de la demo corporativa (datos ficticios).
+ */
 export default function Acceso() {
+  return (
+    <Suspense>
+      <AccesoVista />
+    </Suspense>
+  );
+}
+
+function AccesoVista() {
   const demo = useDemo();
   const router = useRouter();
+  const esDemo = useSearchParams().get("modo") === "demo";
   const [correo, setCorreo] = useState("");
   const [clave, setClave] = useState("");
   const [verClave, setVerClave] = useState(false);
@@ -128,6 +143,142 @@ export default function Acceso() {
 
   const campo =
     "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 hover:border-slate-400 focus:border-sotec-greenDeep focus:ring-2 focus:ring-sotec-green/50";
+
+  // Inicio de sesión de la empresa: tarjeta centrada sobre el fondo de marca
+  if (!esDemo) {
+    return (
+      <main className="relative flex min-h-screen flex-col overflow-hidden bg-sotec text-white">
+        <div aria-hidden className="pointer-events-none absolute inset-0">
+          <img
+            src={asset("/landing/tecnico-tablet-obra.webp")}
+            alt=""
+            width={1600}
+            height={1067}
+            className="h-full w-full object-cover object-[65%_center] opacity-25"
+          />
+          <div className="absolute inset-0 bg-gradient-to-br from-sotec via-sotec/90 to-sotec/70" />
+          <div className="absolute -left-40 top-1/3 h-96 w-96 rounded-full bg-sotec-green/15 blur-3xl" />
+          <div className="absolute -right-32 -top-32 h-80 w-80 rounded-full bg-sotec-green/10 blur-3xl" />
+        </div>
+
+        <header className="relative mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-5 sm:px-8">
+          <Link href="/" className={cn("flex items-center gap-2.5 rounded-lg text-lg font-semibold", ANILLO, "focus-visible:ring-sotec-green focus-visible:ring-offset-sotec")}>
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-sotec-green text-sotec">
+              <FileCheck2 className="h-5 w-5" />
+            </span>
+            <span>
+              Control<span className="text-sotec-green">One</span>
+            </span>
+          </Link>
+          <Link
+            href="/"
+            className={cn("inline-flex items-center gap-1 rounded text-sm text-white/75 hover:text-white", ANILLO, "focus-visible:ring-sotec-green focus-visible:ring-offset-sotec")}
+          >
+            <ArrowLeft className="h-4 w-4" /> <span className="hidden sm:inline">Volver a la presentación</span>
+            <span className="sm:hidden">Volver</span>
+          </Link>
+        </header>
+
+        <div className="relative flex flex-1 items-center justify-center px-4 pb-10 pt-2 sm:px-8">
+          <div className="w-full max-w-md">
+            <section
+              id="iniciar-sesion"
+              aria-labelledby="titulo-empresa"
+              className="rounded-3xl bg-white p-6 text-slate-900 shadow-2xl shadow-black/30 ring-1 ring-white/10 sm:p-9"
+            >
+              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-sotec text-sotec-green shadow-lg shadow-sotec/30">
+                <Lock className="h-6 w-6" />
+              </span>
+              <h1 id="titulo-empresa" className="mt-5 text-center text-2xl font-semibold tracking-tight text-sotec">
+                Inicia sesión
+              </h1>
+              <p className="mt-1.5 text-center text-sm text-slate-600">Entra al espacio de tu empresa en ControlOne.</p>
+
+              {continuarEmpresa && <Continuar nombre={continuarEmpresa.nombre} rol={ETIQUETA_ROL[continuarEmpresa.rol]} />}
+
+              <form onSubmit={entrar} noValidate className="mt-7">
+                <label className="block text-sm font-medium text-slate-700" htmlFor="correo">
+                  Correo o usuario
+                </label>
+                <div className="relative mt-1.5">
+                  <UserRound aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    id="correo"
+                    type="text"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={correo}
+                    onChange={(e) => setCorreo(e.target.value)}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? "error-acceso" : undefined}
+                    className={cn(campo, "h-12 pl-10")}
+                    placeholder="tucorreo@empresa.com o usuario"
+                  />
+                </div>
+                <label className="mt-5 block text-sm font-medium text-slate-700" htmlFor="clave">
+                  Contraseña
+                </label>
+                <div className="relative mt-1.5">
+                  <KeyRound aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    id="clave"
+                    type={verClave ? "text" : "password"}
+                    autoComplete="current-password"
+                    value={clave}
+                    onChange={(e) => setClave(e.target.value)}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? "error-acceso" : undefined}
+                    className={cn(campo, "h-12 pl-10 pr-12")}
+                    placeholder="Tu contraseña"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setVerClave(!verClave)}
+                    className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-lg text-slate-500 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sotec-greenDeep"
+                    aria-label={verClave ? "Ocultar contraseña" : "Mostrar contraseña"}
+                    aria-pressed={verClave}
+                  >
+                    {verClave ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+
+                {error && (
+                  <p id="error-acceso" role="alert" className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+                    {error}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={entrando}
+                  className={cn(
+                    "mt-7 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-sotec-green text-sm font-semibold text-sotec shadow-lg shadow-sotec-green/30 transition hover:brightness-105 active:brightness-95 disabled:opacity-70",
+                    ANILLO,
+                  )}
+                >
+                  {entrando ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+                  {entrando ? "Entrando…" : "Entrar"}
+                </button>
+              </form>
+
+              <p className="mt-6 border-t border-slate-100 pt-5 text-center text-xs leading-relaxed text-slate-500">
+                ¿No tienes acceso? Pídele al administrador de tu empresa que te cree un usuario.
+              </p>
+              {/* App instalable (PWA): solo si el navegador la puede instalar; en iOS, las instrucciones */}
+              <BotonInstalar variante="acceso" className="mt-3 justify-center" />
+            </section>
+
+            <p className="mt-6 flex items-center justify-center gap-2 text-xs text-white/70">
+              <ShieldCheck aria-hidden className="h-4 w-4 text-sotec-green" /> Conexión cifrada · Cada usuario ve solo lo que le corresponde
+            </p>
+          </div>
+        </div>
+
+        <footer className="relative pb-6 text-center text-xs text-white/50">ControlOne by SOTEC · Toda tu empresa, un solo control.</footer>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
@@ -220,97 +371,17 @@ export default function Acceso() {
           </div>
 
           <header className="lg:mt-4">
-            <h1 className="text-2xl font-semibold tracking-tight text-sotec sm:text-3xl">Accede a ControlOne</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-sotec sm:text-3xl">
+              Prueba la demo de ControlOne
+            </h1>
             <p className="mt-2 max-w-2xl text-slate-600">
-              Entra al espacio de tu empresa o conoce la plataforma con la demo corporativa.
+              Recorre la plataforma con datos ficticios, sin usuario ni contraseña.
             </p>
             {/* App instalable (PWA): solo si el navegador la puede instalar; en iOS, las instrucciones */}
             <BotonInstalar variante="acceso" className="mt-3" />
           </header>
 
-          <div className="mt-7 grid grid-cols-1 gap-6 xl:grid-cols-2 xl:items-start">
-            {/* 1. Acceso de la empresa (datos reales) */}
-            <section aria-labelledby="titulo-empresa" className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-900/5 sm:p-7">
-              <div className="flex items-start gap-3">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sotec text-sotec-green">
-                  <Lock className="h-5 w-5" />
-                </span>
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-sotec-greenDeep">Clientes ControlOne</p>
-                  <h2 id="titulo-empresa" className="text-xl font-semibold text-sotec">
-                    Iniciar sesión
-                  </h2>
-                </div>
-              </div>
-              <p className="mt-3 text-sm text-slate-600">Datos reales de tu empresa, compartidos con tu equipo.</p>
-
-              {continuarEmpresa && <Continuar nombre={continuarEmpresa.nombre} rol={ETIQUETA_ROL[continuarEmpresa.rol]} />}
-
-              <form onSubmit={entrar} noValidate className="mt-5">
-                <label className="block text-sm font-medium text-slate-700" htmlFor="correo">
-                  Correo o usuario
-                </label>
-                <input
-                  id="correo"
-                  type="text"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  value={correo}
-                  onChange={(e) => setCorreo(e.target.value)}
-                  aria-invalid={error ? true : undefined}
-                  aria-describedby={error ? "error-acceso" : undefined}
-                  className={cn(campo, "mt-1.5")}
-                  placeholder="tucorreo@empresa.com o usuario"
-                />
-                <label className="mt-4 block text-sm font-medium text-slate-700" htmlFor="clave">
-                  Contraseña
-                </label>
-                <div className="relative mt-1.5">
-                  <input
-                    id="clave"
-                    type={verClave ? "text" : "password"}
-                    autoComplete="current-password"
-                    value={clave}
-                    onChange={(e) => setClave(e.target.value)}
-                    aria-invalid={error ? true : undefined}
-                    aria-describedby={error ? "error-acceso" : undefined}
-                    className={cn(campo, "pr-11")}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setVerClave(!verClave)}
-                    className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-slate-500 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sotec-greenDeep"
-                    aria-label={verClave ? "Ocultar contraseña" : "Mostrar contraseña"}
-                    aria-pressed={verClave}
-                  >
-                    {verClave ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-
-                {error && (
-                  <p id="error-acceso" role="alert" className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
-                    {error}
-                  </p>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={entrando}
-                  className={cn(
-                    "mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-sotec text-sm font-semibold text-white shadow-lg shadow-sotec/20 transition hover:bg-sotec-ink disabled:opacity-70",
-                    ANILLO,
-                  )}
-                >
-                  {entrando ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4 text-sotec-green" />}
-                  {entrando ? "Entrando…" : "Entrar"}
-                </button>
-              </form>
-              <p className="mt-5 text-xs leading-relaxed text-slate-500">
-                ¿No tienes acceso? Pídele al administrador de tu empresa que te cree un usuario.
-              </p>
-            </section>
-
+          <div className="mt-7 max-w-3xl">
             {/* 2. Demo corporativa (datos ficticios) */}
             <section aria-labelledby="titulo-demo" className="flex min-w-0 flex-col rounded-2xl border border-sotec-green/50 bg-sotec-soft p-6 sm:p-7">
               <div className="flex items-start gap-3">
@@ -320,17 +391,17 @@ export default function Acceso() {
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-sotec-greenDeep">Demo corporativa</p>
                   <h2 id="titulo-demo" className="text-xl font-semibold text-sotec">
-                    ¿Aún no tienes cuenta?
+                    Elige un perfil
                   </h2>
                 </div>
               </div>
               <p className="mt-3 text-sm text-slate-700">
-                Conoce ControlOne con la demo, sin usuario ni contraseña. Elige un perfil: cada uno ve su propio menú y permisos.
+                Cada perfil ve su propio menú y sus permisos.
               </p>
 
               {continuarDemo && <Continuar nombre={continuarDemo.nombre} rol={ETIQUETA_ROL[continuarDemo.rol]} />}
 
-              <ul className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-1" aria-label="Perfiles de la demo">
+              <ul className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2" aria-label="Perfiles de la demo">
                 {PERFILES.map((p) => (
                   <li key={p.rol}>
                     <button

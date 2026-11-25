@@ -465,8 +465,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             <button
               onClick={() => {
+                const eraDemo = demo.modo === "demo";
                 demo.salir();
-                router.push("/acceso");
+                router.push(eraDemo ? "/acceso?modo=demo" : "/acceso");
               }}
               className="rounded-md p-1.5 text-white/50 hover:bg-white/10 hover:text-white"
               aria-label={empresa ? "Cerrar sesión" : "Salir"}
@@ -619,8 +620,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </Link>
                 <button
                   onClick={() => {
+                    const eraDemo = demo.modo === "demo";
                     demo.salir();
-                    router.push("/acceso");
+                    router.push(eraDemo ? "/acceso?modo=demo" : "/acceso");
                   }}
                   className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-slate-600 hover:bg-slate-50"
                 >

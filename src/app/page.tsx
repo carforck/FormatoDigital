@@ -14,6 +14,7 @@ import {
   FileCheck2,
   Fingerprint,
   Lock,
+  LogIn,
   ShieldCheck,
   Timer,
 } from "lucide-react";
@@ -73,10 +74,21 @@ export default function Landing() {
             <a href="#planes" className="hover:text-white">Planes</a>
             <a href="#faq" className="hover:text-white">Preguntas</a>
           </nav>
-          <Link href="/acceso" className="icono-nudge ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-sotec-green px-4 py-1.5 text-sm font-semibold text-sotec hover:brightness-110">
-            <span className="min-[400px]:hidden">Demo</span>
-            <span className="hidden min-[400px]:inline">Probar la demo</span> <ArrowRight className="h-4 w-4" />
-          </Link>
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {/* Acceso de la empresa (datos reales): lleva directo al formulario de /acceso */}
+            <Link
+              href="/acceso"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/30 px-3 py-1.5 text-sm font-semibold text-white hover:border-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white min-[400px]:px-4"
+            >
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+              <span className="min-[400px]:hidden">Entrar</span>
+              <span className="hidden min-[400px]:inline">Iniciar sesión</span>
+            </Link>
+            <Link href="/acceso?modo=demo" className="icono-nudge inline-flex shrink-0 items-center gap-1.5 rounded-full bg-sotec-green px-4 py-1.5 text-sm font-semibold text-sotec hover:brightness-110">
+              <span className="min-[400px]:hidden">Demo</span>
+              <span className="hidden min-[400px]:inline">Probar la demo</span> <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -113,7 +125,7 @@ export default function Landing() {
               Digitalizamos y optimizamos cualquier formato de tu sistema de gestión y conectamos todas tus áreas: reportes, aprobaciones, firmas, proyectos, equipos y facturación, con trazabilidad lista para auditoría. Para pequeñas y grandes empresas.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/acceso" className="icono-nudge inline-flex items-center gap-2 rounded-full bg-sotec px-6 py-3 font-semibold text-white shadow-lg shadow-sotec/20 transition hover:bg-sotec-ink">
+              <Link href="/acceso?modo=demo" className="icono-nudge inline-flex items-center gap-2 rounded-full bg-sotec px-6 py-3 font-semibold text-white shadow-lg shadow-sotec/20 transition hover:bg-sotec-ink">
                 Probar la demo con SOTEC <ArrowRight className="h-4 w-4 text-sotec-green" />
               </Link>
               <a href="#contacto" className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white/70 px-6 py-3 font-semibold text-sotec backdrop-blur hover:border-sotec-green hover:bg-white">
@@ -423,7 +435,7 @@ export default function Landing() {
           <div>
             <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Digitalicemos tu primer formato</h2>
             <p className="mt-3 text-white/70">Cuéntanos qué formatos usa tu equipo y te mostramos cómo se verían funcionando, como lo hicimos con SOTEC.</p>
-            <Link href="/acceso" className="icono-nudge mt-6 inline-flex items-center gap-2 font-semibold text-sotec-green hover:underline">
+            <Link href="/acceso?modo=demo" className="icono-nudge mt-6 inline-flex items-center gap-2 font-semibold text-sotec-green hover:underline">
               O recorre la demo ahora <ArrowRight className="h-4 w-4" />
             </Link>
           </div>

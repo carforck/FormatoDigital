@@ -78,7 +78,7 @@ export function VitrinaFormatos() {
             </li>
           ))}
         </ul>
-        <Link href="/acceso" className="icono-nudge mt-6 inline-flex items-center gap-2 rounded-full bg-sotec px-5 py-2.5 text-sm font-semibold text-white hover:bg-black">
+        <Link href="/acceso?modo=demo" className="icono-nudge mt-6 inline-flex items-center gap-2 rounded-full bg-sotec px-5 py-2.5 text-sm font-semibold text-white hover:bg-black">
           Diligenciar este formato <ArrowRight className="h-4 w-4" />
         </Link>
         <p className="mt-3 text-xs text-slate-500">Mismo código, versión y estructura del formato original: el auditor reconoce el documento.</p>

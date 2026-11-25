@@ -1701,7 +1701,7 @@ async function pie(b, errores) {
     await sleep(500);
     const vista = await medir();
     const bien = (m) => m.length > 0 && m.every((x) => x.linea.startsWith(LINEA) && !/NIT NIT|Cel\. Cel\./.test(x.texto) && x.credito === CREDITO && x.dLinea !== null && x.dLinea <= 3 && x.dCredito <= 3);
-    ok(bien(vista) && (!conCorreo || vista[0].linea === `${LINEA} · contacto@empresa-ficticia.example · www.sotecse.com`), `${nombre}: vista previa con «${vista[0]?.linea}» centrado en la hoja (desfase ${vista.map((x) => x.dLinea?.toFixed(1)).join("/")} px) y «${CREDITO}»`);
+    ok(bien(vista) && (!conCorreo || vista[0].linea === `${LINEA} · contacto@empresa-ficticia.example · controlone.example`), `${nombre}: vista previa con «${vista[0]?.linea}» centrado en la hoja (desfase ${vista.map((x) => x.dLinea?.toFixed(1)).join("/")} px) y «${CREDITO}»`);
     await p.goto(`${BASE}/imprimir?doc=${id}&auto=0`, { waitUntil: "networkidle0" });
     await p.waitForSelector("[data-impresion-lista]", { timeout: 20000 });
     await sleep(300);

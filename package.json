@@ -9,7 +9,7 @@
     "lint": "next lint",
     "test:e2e": "node tests/e2e/demo.cjs",
     "test:db": "bash scripts/probar-db.sh",
-    "test:unit": "tsx tests/unit/letras.test.ts && tsx tests/unit/cotizacion.test.ts && tsx tests/unit/clientes.test.ts && tsx tests/unit/variantes.test.ts && tsx tests/unit/epp.test.ts && tsx tests/unit/permisos.test.ts && tsx tests/unit/requerimiento.test.ts && tsx tests/unit/marca.test.ts && tsx tests/unit/acta.test.ts"
+    "test:unit": "tsx tests/unit/letras.test.ts && tsx tests/unit/cotizacion.test.ts && tsx tests/unit/clientes.test.ts && tsx tests/unit/variantes.test.ts && tsx tests/unit/epp.test.ts && tsx tests/unit/permisos.test.ts && tsx tests/unit/requerimiento.test.ts && tsx tests/unit/marca.test.ts && tsx tests/unit/acta.test.ts && tsx tests/unit/exportar.test.ts"
   },
   "dependencies": {
     "@dagrejs/dagre": "3.1.1",
@@ -19,6 +19,9 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "geist": "^1.7.2",
+    "html2canvas": "1.4.1",
+    "jspdf": "4.2.1",
+    "jszip": "3.10.1",
     "lottie-react": "^2.4.2",
     "lucide-react": "^0.460.0",
     "next": "14.2.35",

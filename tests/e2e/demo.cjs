@@ -20,7 +20,7 @@ const path = require("path");
 const puppeteer = require("puppeteer-core");
 
 const BASE = (process.env.BASE || "http://localhost:3100").replace(/\/$/, "");
-const SOLO = process.env.SOLO; // "flujo" | "responsive" | "controles" | "magno" | "proyectos" | "crud" | "equipos" | "navegacion" | "comercial" | "impresion" | "campo" | "revision" | "variantes" | "listas" | "epp" | "paginacion" | "logos" | "asistente" | "requerimiento" | "relaciones" | "clientes" | "acta"
+const SOLO = process.env.SOLO; // "flujo" | "responsive" | "controles" | "magno" | "proyectos" | "crud" | "equipos" | "navegacion" | "comercial" | "impresion" | "campo" | "revision" | "variantes" | "listas" | "epp" | "paginacion" | "logos" | "asistente" | "requerimiento" | "relaciones" | "clientes" | "acta" | "exportar"
 const CLAVE = "sotec-demo-v11";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -3842,6 +3842,193 @@ async function acta(b, errores) {
   await p.close();
 }
 
+async function exportar(b, errores) {
+  console.log("\n— Exportar mes: imprimir el mes y ZIP con un PDF por documento");
+  const JSZip = require("jszip");
+  const p = await nuevaPagina(b, errores);
+  p.setDefaultNavigationTimeout(120000);
+  const CLAVES = ["9137", "8642", "7315"];
+  await p.evaluateOnNewDocument((claves) => {
+    window.__impresiones = 0;
+    window.print = () => window.__impresiones++;
+    // El ZIP generado y el nombre con que se descarga (sin descargarlo de verdad)
+    window.__zips = [];
+    const crear = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (o) => {
+      if (o && o.type === "application/zip") window.__zips.push(o);
+      return crear(o);
+    };
+    const clic = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      if (this.download && this.href.startsWith("blob:")) return void (window.__descarga = this.download);
+      return clic.call(this);
+    };
+    // Si alguna clave del acta llega a dibujarse en el escenario del PDF
+    window.__claveEnEscena = false;
+    new MutationObserver(() => {
+      const e = document.querySelector("[data-escena-exportar]");
+      if (e && claves.some((c) => e.innerHTML.includes(c))) window.__claveEnEscena = true;
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  }, CLAVES);
+  await p.setViewport({ width: 1280, height: 900 });
+  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.evaluate(() => localStorage.clear());
+  await p.reload({ waitUntil: "networkidle0" });
+  await clic(p, "Administrador");
+  await p.waitForFunction(() => location.pathname.startsWith("/app"));
+  await sleep(600);
+  // Acta de octubre con claves, del técnico 2 (aprobada)
+  await p.evaluate((k) => {
+    const s = JSON.parse(localStorage.getItem(k));
+    const base = s.documentos.find((d) => d.id === "d-pt-2");
+    const datos = {
+      tipoActa: "Instalación", ciudad: "Cartagena", fecha: "2026-10-20", proyecto: "", cliente: "Centro Comercial Mirador de la Bahía", abonado: "10234", nit: "", an8: "", ciudadCliente: "Cartagena",
+      direccion: "Av. Pedro de Heredia", telefono: "3209990011", barrio: "", correo: "", contacto: "Luis Arrieta Gómez", cargo: "Supervisor", panel: "DSC PowerSeries Neo HS2032", comunicacionPrimaria: "GPRS (Sim Card)",
+      simCard: "3105550000", comunicacionSecundaria: "", intervaloTest: "Cada 24 horas", claveMaestra: "9137", claveInstalador: "8642", materiales: [], sistemas: [], particiones: Array(8).fill(""), zonas: [], registro: "",
+      usuarios: [{ id: "us-e2e", nombre: "Rosa Inventada", cargo: "Administradora", usuario: "01", claveTelefonica: "7315", telefono: "", celular: "" }], apertura: [], cierre: [], capacitacion: [], capacitacionOtro: "",
+      observaciones: "", firmaCliente: "", nombreFirmaCliente: "", cedulaFirmaCliente: "", tecnico: "Julián Herrera Pacheco", firmaTecnico: "",
+    };
+    s.documentos.push({ ...base, id: "d-act-e2e", tipo: "acta", codigo: "ACT-901-26", consecutivo: 901, estado: "aprobado", autorId: "u-tec2", clienteId: "c-mirador", proyectoId: undefined, equiposIds: [], variante: undefined, creado: "2026-10-20T09:00:00", actualizado: "2026-10-20T09:00:00", datos });
+    localStorage.setItem(k, JSON.stringify(s));
+  }, CLAVE);
+  const clavesEn = async () => {
+    const h = await p.evaluate(() => document.documentElement.outerHTML);
+    return CLAVES.filter((c) => h.includes(c));
+  };
+  const abrir = async () => {
+    await p.goto(`${BASE}/app/documentos`, { waitUntil: "networkidle0" });
+    await sleep(500);
+    await clic(p, "Exportar mes");
+    await p.waitForSelector("[data-exportar-mes]");
+  };
+  const elegir = (etiqueta, valor) =>
+    p.evaluate(
+      (e, v) => {
+        const s = document.querySelector(`[data-exportar-mes] select[aria-label="${e}"]`);
+        s.value = v;
+        s.dispatchEvent(new Event("change", { bubbles: true }));
+      },
+      etiqueta,
+      valor,
+    );
+  const cuenta = () => p.evaluate(() => Number(document.querySelector("[data-exportar-cuenta]")?.getAttribute("data-exportar-cuenta")));
+  /** Genera el ZIP y lo abre con JSZip: nombre de la descarga, PDF (nombre, páginas, válido), índice y archivos. */
+  const zip = async () => {
+    const antes = await p.evaluate(() => window.__zips.length);
+    await clic(p, "Descargar ZIP", "[data-exportar-mes] button");
+    await p.waitForFunction((n) => window.__zips.length > n && document.querySelector("[data-zip-listo]"), { timeout: 180000 }, antes);
+    const b64 = await p.evaluate(async () => {
+      const buf = new Uint8Array(await window.__zips[window.__zips.length - 1].arrayBuffer());
+      let t = "";
+      for (let i = 0; i < buf.length; i += 0x8000) t += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      return btoa(t);
+    });
+    const z = await JSZip.loadAsync(Buffer.from(b64, "base64"));
+    const pdfs = [];
+    for (const n of Object.keys(z.files).filter((n) => n.endsWith(".pdf")).sort()) {
+      const t = Buffer.from(await z.file(n).async("uint8array")).toString("latin1");
+      pdfs.push({ nombre: n, paginas: (t.match(/\/Type\s*\/Page[^s]/g) || []).length, pdf: t.startsWith("%PDF-") && t.trimEnd().endsWith("%%EOF") });
+    }
+    return { nombre: await p.evaluate(() => window.__descarga), pdfs, csv: z.file("indice.csv") ? await z.file("indice.csv").async("string") : "", archivos: Object.keys(z.files) };
+  };
+
+  // 1. Administración: octubre, por defecto aprobados y cerrados
+  await abrir();
+  await elegir("Mes", "2026-10");
+  await sleep(200);
+  ok((await cuenta()) === 6, `admin: 6 documentos aprobados o cerrados de octubre (${await cuenta()})`);
+  ok(await p.evaluate(() => !!document.querySelector("[data-revelar-claves]") && !document.querySelector("[data-revelar-claves]").checked), "admin: ofrece incluir las claves del acta, desmarcado por defecto");
+  await elegir("Formato", "reporte");
+  await sleep(150);
+  ok((await cuenta()) === 1, "filtro por formato: 1 reporte");
+  await elegir("Formato", "");
+  await elegir("Cliente", "c-clay");
+  await sleep(150);
+  ok((await cuenta()) === 3, "filtro por cliente: 3 de la Ladrillera");
+  await elegir("Cliente", "");
+  await sleep(150);
+
+  // 2. ZIP: un PDF por documento, nombres e índice
+  const z = await zip();
+  ok(z.nombre === "ControlOne_2026-10.zip", `el ZIP se llama ControlOne_2026-10.zip (${z.nombre})`);
+  ok(z.pdfs.length === 6 && z.archivos.length === 7, `6 PDF + indice.csv (${z.archivos.join(", ")})`);
+  ok(z.pdfs.every((x) => /^[A-Z]+-\d{3}-\d{2}_[A-Za-z0-9-]+_\d{4}-\d{2}-\d{2}\.pdf$/.test(x.nombre)), "nombres <CODIGO>_<cliente>_<fecha>.pdf sin tildes ni espacios");
+  ok(z.pdfs.some((x) => x.nombre === "ACT-901-26_Centro-Comercial-Mirador-de-la-Bahia_2026-10-20.pdf"), "el acta con su nombre sanitizado");
+  ok(z.pdfs.every((x) => x.pdf && x.paginas >= 1), `cada archivo es un PDF con páginas (${z.pdfs.map((x) => x.paginas).join("/")})`);
+  ok((z.pdfs.find((x) => x.nombre.startsWith("ACT-901-26")) || {}).paginas >= 2, "el acta sale con sus dos hojas");
+  const lineas = z.csv.replace(/^﻿/, "").trimEnd().split("\r\n");
+  ok(lineas[0] === "codigo,tipo,cliente,fecha,estado,autor,archivo" && lineas.length === 7, `indice.csv: cabecera y 6 filas (${lineas.length - 1})`);
+  ok(z.pdfs.every((x) => lineas.some((l) => l.startsWith(x.nombre.split("_")[0] + ",") && l.endsWith(x.nombre))), "cada PDF está en el índice con su código y archivo");
+  ok(lineas.some((l) => l.startsWith("ACT-901-26,") && l.includes("Julián Herrera Pacheco")), "el índice trae el autor");
+  ok(!(await p.evaluate(() => window.__claveEnEscena)), "ZIP: las claves del acta se dibujan enmascaradas");
+  ok(!(await clavesEn()).length, "ninguna clave en la página tras exportar");
+
+  // 3. Cancelar a mitad
+  await abrir();
+  await elegir("Mes", "2026-10");
+  await sleep(150);
+  const nZips = await p.evaluate(() => window.__zips.length);
+  await clic(p, "Descargar ZIP", "[data-exportar-mes] button");
+  await p.waitForSelector('[data-exportar-mes] [role="progressbar"]', { timeout: 20000 });
+  ok(true, "muestra la barra de avance");
+  await clic(p, "Cancelar", "[data-exportar-mes] button");
+  await p.waitForFunction(() => !document.querySelector('[data-exportar-mes] [role="progressbar"]'), { timeout: 60000 });
+  await sleep(500);
+  ok((await p.evaluate(() => window.__zips.length)) === nZips && !(await p.evaluate(() => document.querySelector("[data-zip-listo]"))), "«Cancelar» detiene la exportación sin descargar");
+
+  // 4. Imprimir el mes: una hoja nueva por documento, claves enmascaradas
+  await clic(p, "Imprimir el mes", "[data-exportar-mes] button");
+  await p.waitForFunction(() => location.pathname.startsWith("/imprimir"));
+  await p.waitForSelector("[data-impresion-lista]", { timeout: 30000 });
+  await sleep(300);
+  const lote = () => p.evaluate(() => [...document.querySelectorAll("[data-lote-doc]")].map((e) => e.getAttribute("data-lote-doc")));
+  const l = await lote();
+  ok(l.length === 6 && new URL(p.url()).searchParams.get("mes") === "2026-10", `imprimir el mes: 6 documentos en un solo documento (${l.join(", ")})`);
+  const hojas = await p.evaluate(() => document.querySelectorAll(".doc-print").length);
+  ok(hojas >= 7, `con todas sus hojas (${hojas})`);
+  ok((await p.title()) === "ControlOne_2026-10" && (await p.evaluate(() => window.__impresiones)) === 1, "título ControlOne_2026-10 e imprime una vez");
+  await p.emulateMediaType("print");
+  const cortes = await p.evaluate(() => [...document.querySelectorAll(".fd-lote-doc")].map((e) => getComputedStyle(e).breakBefore));
+  await p.emulateMediaType("screen");
+  ok(cortes[0] !== "page" && cortes.slice(1).every((c) => c === "page"), `cada documento empieza en hoja nueva (${cortes.join(",")})`);
+  ok(!(await clavesEn()).length && (await p.evaluate(() => document.body.innerText.includes("●●●●"))), "imprimir el mes: claves enmascaradas por defecto");
+  await p.goto(`${BASE}/imprimir?mes=2026-10&tipo=acta&claves=1&auto=0`, { waitUntil: "networkidle0" });
+  await p.waitForSelector("[data-impresion-lista]", { timeout: 30000 });
+  ok((await clavesEn()).length === 3, "la administración las imprime solo si las pide (claves=1)");
+
+  // 5. Técnico: solo lo suyo, aunque pida las claves
+  await comoUsuario(p, "u-tec1");
+  await p.goto(`${BASE}/imprimir?mes=2026-10&claves=1&auto=0`, { waitUntil: "networkidle0" });
+  await p.waitForSelector("[data-impresion-lista]", { timeout: 30000 });
+  ok(JSON.stringify(await lote()) === JSON.stringify(["LG-001-26"]), `técnico: solo sus documentos (${(await lote()).join(", ")})`);
+  ok(!(await clavesEn()).length, "técnico: el acta ajena no sale ni con claves=1");
+  await p.goto(`${BASE}/imprimir?mes=2026-10&tipo=acta&auto=0`, { waitUntil: "networkidle0" });
+  await sleep(600);
+  ok((await p.evaluate(() => document.body.innerText)).includes("No hay documentos de ese mes"), "técnico: el acta de otro no se imprime por filtro");
+  // ZIP en el celular (390 px)
+  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  await abrir();
+  await elegir("Mes", "2026-10");
+  await sleep(150);
+  ok((await cuenta()) === 1 && !(await p.evaluate(() => document.querySelector("[data-revelar-claves]"))), "técnico: 1 documento y sin casilla de claves");
+  const zt = await zip();
+  ok(zt.pdfs.length === 1 && zt.pdfs[0].nombre.startsWith("LG-001-26_") && zt.csv.includes("LG-001-26"), `técnico en el celular: ZIP con su PDF (${zt.pdfs.map((x) => x.nombre).join(", ")})`);
+  ok(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "el diálogo no desborda a 390 px");
+
+  // 6. Cliente: los suyos
+  await comoUsuario(p, "u-cli");
+  await abrir();
+  await elegir("Mes", "2026-10");
+  await sleep(150);
+  ok(!(await p.evaluate(() => document.querySelector('[data-exportar-mes] select[aria-label="Cliente"]'))), "cliente: sin filtro de cliente");
+  const zc = await zip();
+  ok(zc.pdfs.length >= 1 && zc.pdfs.every((x) => x.nombre.includes("_Ladrillera-Arcillas-del-Caribe_")) && !zc.pdfs.some((x) => x.nombre.startsWith("LG-")), `cliente: solo sus documentos visibles (${zc.pdfs.map((x) => x.nombre.split("_")[0]).join(", ")})`);
+  await p.goto(`${BASE}/imprimir?mes=2026-10&cliente=c-tango&auto=0`, { waitUntil: "networkidle0" });
+  await sleep(600);
+  ok((await p.evaluate(() => document.body.innerText)).includes("No hay documentos de ese mes"), "cliente: no imprime los de otro cliente");
+  await p.close();
+}
+
 (async () => {
   const b = await puppeteer.launch({ executablePath: chrome(), headless: true, args: ["--no-sandbox", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream=device-count=2"] });
   const errores = [];
@@ -3870,6 +4057,7 @@ async function acta(b, errores) {
     if (!SOLO || SOLO === "relaciones") await relaciones(b, errores);
     if (!SOLO || SOLO === "clientes") await clientes(b, errores);
     if (!SOLO || SOLO === "acta") await acta(b, errores);
+    if (!SOLO || SOLO === "exportar") await exportar(b, errores);
   } catch (e) {
     ok(false, `error: ${e.message}`);
   } finally {

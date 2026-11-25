@@ -6,11 +6,15 @@
  * por formato, estado, cliente y proyecto. Query params: ?q= (búsqueda inicial) y
  * ?proyecto=<id> o ?proyecto=ninguno (sin proyecto), y ?pag= (página, `usePaginacion`).
  * Paginado de a 25, ordenable por fecha. Todos los perfiles.
+ * «Exportar mes» (@/components/docs/ExportarMes): imprimir o descargar en ZIP los documentos del
+ * mes que ve el perfil (el cliente, los suyos).
  */
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowDown, ArrowUp, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, FileArchive, Search } from "lucide-react";
+
+import { ExportarMes } from "@/components/docs/ExportarMes";
 
 import { EstadoBadge, fechaCorta } from "@/components/ui/badges";
 import { PageHeader } from "@/components/ui/corporativo";
@@ -55,6 +59,7 @@ function Documentos() {
   const [cliente, setCliente] = useState("");
   // Más recientes primero; con un toque en «Fecha», los más antiguos
   const [antiguos, setAntiguos] = useState(false);
+  const [exportar, setExportar] = useState(false);
 
   const lista = demo.visibles
     .filter((d) => !tipo || d.tipo === tipo)
@@ -80,7 +85,16 @@ function Documentos() {
 
   return (
     <div className="space-y-4">
-      <PageHeader titulo="Documentos" descripcion={`${tiposVisibles.map((t) => formatoDe(t).plural).join(", ").replace(/^./, (x) => x.toUpperCase())}, con su estado, avance y proyecto.`} etiqueta={codigos} />
+      <PageHeader titulo="Documentos" descripcion={`${tiposVisibles.map((t) => formatoDe(t).plural).join(", ").replace(/^./, (x) => x.toUpperCase())}, con su estado, avance y proyecto.`} etiqueta={codigos}
+        acciones={
+          demo.visibles.length > 0 && (
+            <button type="button" onClick={() => setExportar(true)} className="inline-flex h-10 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 hover:bg-slate-50">
+              <FileArchive className="h-4 w-4" aria-hidden /> Exportar mes
+            </button>
+          )
+        }
+      />
+      {exportar && <ExportarMes onCerrar={() => setExportar(false)} inicial={{ tipo, clienteId: cliente, proyectoId: proyecto }} />}
       <div className="flex flex-wrap gap-2">
         <label className="relative min-w-[220px] flex-1">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />

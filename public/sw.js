@@ -23,6 +23,11 @@
  * se abra la app o se navegue con conexión ya se ve la versión nueva.
  *
  * Para vaciar todos los cachés o cambiar la estrategia, sube VERSION_CACHE.
+ *
+ * Avisos (Web Push, calendario de actividades): el evento `push` muestra la notificación que
+ * envía el cron /api/cron/avisos-actividades ({ titulo, cuerpo, url, tag }) y
+ * `notificationclick` abre (o enfoca) la app en esa ruta. En iPhone/iPad solo llegan con la
+ * app instalada en la pantalla de inicio (iOS 16.4 o posterior).
  */
 
 /** Súbela (v2, v3…) si cambias la forma de guardar en caché: borra todo lo anterior al activarse. */
@@ -65,6 +70,7 @@ const PAGINAS = [
   "/app/config",
   "/app/auditoria",
   "/app/mapa",
+  "/app/calendario",
   "/imprimir",
 ];
 
@@ -245,3 +251,46 @@ async function copiaYRenovar(event) {
   }
   return (await red) || Response.error();
 }
+
+// ── Avisos (Web Push) ───────────────────────────────────────────────────────────────
+
+/** Notificación del calendario: «Hoy: …» / «Mañana: …» con el día y la hora. */
+self.addEventListener("push", (event) => {
+  let carga = {};
+  try {
+    carga = event.data ? event.data.json() : {};
+  } catch {
+    carga = { cuerpo: event.data ? event.data.text() : "" };
+  }
+  const titulo = carga.titulo || "ControlOne";
+  event.waitUntil(
+    self.registration.showNotification(titulo, {
+      body: carga.cuerpo || "",
+      tag: carga.tag || undefined,
+      icon: "/iconos/icon-192.png",
+      badge: "/iconos/icon-192.png",
+      lang: "es-CO",
+      data: { url: carga.url || "/app/calendario" },
+    }),
+  );
+});
+
+/** Al tocar el aviso: enfoca una pestaña de la app (y la lleva a la ruta) o abre una nueva. */
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const destino = new URL((event.notification.data && event.notification.data.url) || "/app/calendario", self.location.origin);
+  // Solo rutas de la propia app
+  if (destino.origin !== self.location.origin) return;
+  event.waitUntil(
+    (async () => {
+      const abiertas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const app = abiertas.find((c) => new URL(c.url).pathname.startsWith("/app"));
+      if (app) {
+        await app.focus();
+        if ("navigate" in app) return app.navigate(destino.href);
+        return;
+      }
+      return self.clients.openWindow(destino.href);
+    })(),
+  );
+});

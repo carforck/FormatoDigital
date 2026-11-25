@@ -59,6 +59,37 @@ export async function adminQueLlama(req: Request): Promise<AdminVerificado | { f
   return { sb, yo: data.user.id, org: m.organizacion_id as string };
 }
 
+/** Persona del equipo interno (admin, supervisor o técnico) verificada que hace la petición. */
+export interface InternoVerificado {
+  sb: SupabaseClient;
+  yo: string;
+  org: string;
+  rol: "admin" | "supervisor" | "tecnico";
+}
+
+/**
+ * Como `adminQueLlama`, pero acepta a cualquier miembro activo del equipo interno (no
+ * clientes): lo usan las rutas que actúan sobre lo propio (p. ej. la suscripción push).
+ */
+export async function internoQueLlama(req: Request): Promise<InternoVerificado | { falla: NextResponse<RespuestaError> }> {
+  const sb = clienteAdmin();
+  if (!sb) return { falla: respuestaError("Esta función no está configurada en este despliegue.", 503) };
+  const token = req.headers.get("authorization")?.replace(/^Bearer /, "");
+  if (!token) return { falla: respuestaError("Sesión requerida.", 401) };
+  const { data, error } = await sb.auth.getUser(token);
+  if (error || !data.user) return { falla: respuestaError("Sesión vencida. Vuelve a iniciar sesión.", 401) };
+  const { data: m } = await sb
+    .from("miembros")
+    .select("organizacion_id, rol")
+    .eq("usuario_id", data.user.id)
+    .eq("activo", true)
+    .neq("rol", "cliente")
+    .limit(1)
+    .maybeSingle();
+  if (!m) return { falla: respuestaError("Tu usuario no tiene acceso al espacio de la empresa.", 403) };
+  return { sb, yo: data.user.id, org: m.organizacion_id as string, rol: m.rol as InternoVerificado["rol"] };
+}
+
 /** Membresía interna (no «cliente») del usuario en la organización; null si no pertenece. */
 export async function miembroInterno(sb: SupabaseClient, org: string, usuarioId: string) {
   const { data } = await sb.from("miembros").select("rol").eq("organizacion_id", org).eq("usuario_id", usuarioId).neq("rol", "cliente").maybeSingle();

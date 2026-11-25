@@ -36,6 +36,11 @@ import * as reglasEquipos from "@/modulos/equipos/reglas";
 import type { ApiEquipos, Equipo } from "@/modulos/equipos/tipos";
 import { CATALOGO_SERVICIOS, IVA_GENERAL, type ServicioCatalogo } from "@/modulos/cotizaciones/catalogo";
 import { infoDoc, prefijoDe } from "@/modulos/registro";
+import { recordatoriosDebidos } from "@/modulos/actividades/avisos";
+import { fechaColombia, sumarDias } from "@/modulos/actividades/fechas";
+import * as reglasActividades from "@/modulos/actividades/reglas";
+import { actividadesSeed } from "@/modulos/actividades/seed";
+import type { Actividad, BorradorActividad, EstadoActividad } from "@/modulos/actividades/tipos";
 import { COTIZACION_ELIMINADA, CONVERTIDO_EN } from "@/modulos/requerimientos/conversion";
 import { planCliente, planProyectoNuevo, type ProyectoPendiente } from "@/nucleo/clientes";
 import { TIPO_PROYECTO_BASE, prefijoVariante, serieConsecutivo, type TipoProyecto } from "@/nucleo/variantes";
@@ -71,6 +76,7 @@ import {
   type Modo,
   type Sesion,
 } from "@/nucleo/datos/empresa";
+import { actualizarActividadEmpresa, crearActividadEmpresa, eliminarActividadEmpresa, listarActividades, listarTecnicosEmpresa } from "@/nucleo/datos/actividades-empresa";
 
 // Subir la versión al cambiar la semilla: los navegadores cargan los datos nuevos
 const KEY = "sotec-demo-v11";
@@ -94,6 +100,11 @@ interface Estado {
   proyectos: Proyecto[];
   /** Inventario de equipos por cliente (módulo Equipos). */
   equipos: Equipo[];
+  /**
+   * Calendario de actividades (@/modulos/actividades). Solo en la demo: en el modo empresa
+   * viven en la tabla `actividades` (./actividades-empresa.ts) y aquí queda vacío.
+   */
+  actividades: Actividad[];
   enlaces: EnlaceFirma[];
   /** Último consecutivo usado por formato y año («reporte-2026»). Solo avanza: no se reutilizan números. */
   consecutivos: Record<string, number>;
@@ -137,6 +148,7 @@ function inicial(): Estado {
     cuentas,
     proyectos,
     equipos: equiposSeed(),
+    actividades: actividadesSeed(),
     enlaces: [],
     consecutivos: contadoresDe(documentos, cuentas, proyectos),
   };
@@ -155,6 +167,7 @@ function inicialEmpresa(): Estado {
     cuentas: [],
     proyectos: [],
     equipos: [],
+    actividades: [],
     enlaces: [],
     consecutivos: {},
   };
@@ -178,11 +191,13 @@ function desdeEspacio(e: Espacio, ses: Sesion): Estado {
     consecutivos: maximos(g.consecutivos ?? {}, contadoresDe(g.documentos ?? [], g.cuentas ?? [], g.proyectos ?? [])),
     usuarios: yo ? usuarios.map((u) => (u.id === yo.id ? { ...u, rol: ses.usuario.rol, email: ses.usuario.email, activo: true } : u)) : [ses.usuario, ...usuarios],
     usuarioId: ses.usuario.id,
+    // Las actividades del modo empresa viven en su tabla, no en el espacio
+    actividades: [],
   };
 }
 
 /** Lo que se comparte: todo menos el usuario de esta sesión. También sirve para saber si hay cambios sin guardar. */
-const compartido = (st: Estado) => JSON.stringify({ ...st, usuarioId: null });
+const compartido = (st: Estado) => JSON.stringify({ ...st, usuarioId: null, actividades: undefined });
 /** Perfil de la demo elegido estando en modo empresa: se aplica al montar la demo (sessionStorage). */
 const KEY_ENTRAR_DEMO = "fd-entrar-demo";
 /** Marca que se acaba de iniciar sesión: /acceso lleva al aplicativo cuando el espacio termina de cargar. */
@@ -201,6 +216,19 @@ export function ahora(): string {
 /** Fecha local de hoy «AAAA-MM-DD» (define el año de los consecutivos). */
 export function hoy(): string {
   return ahora().slice(0, 10);
+}
+/** Usuarios del espacio más los técnicos de la organización que aún no están en él (sin repetir). */
+function unirUsuarios(usuarios: Usuario[], extra: Usuario[]): Usuario[] {
+  return extra.length ? [...usuarios, ...extra.filter((t) => !usuarios.some((u) => u.id === t.id))] : usuarios;
+}
+/** UUID v4 (ids de la tabla `actividades`). */
+function nuevoUuid(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  const b = Array.from({ length: 16 }, () => Math.floor(Math.random() * 256));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = b.map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 /** Id aleatorio con prefijo («d-…», «n-…»); no es el código visible del documento. */
 function uid(p: string) {
@@ -330,6 +358,19 @@ interface Api extends Estado, ApiEquipos {
   cambiarEstadoProyecto: (id: string, estado: EstadoProyecto) => void;
   /** Elimina un proyecto sin documentos ni cuentas. Devuelve el motivo si no se puede. */
   eliminarProyecto: (id: string) => string | null;
+  // Calendario de actividades (demo: en el estado; empresa: tabla `actividades`)
+  /** Actividades que el usuario puede ver (quien asigna: todas; el técnico: las suyas). */
+  actividadesVisibles: Actividad[];
+  /** Técnicos a los que se puede asignar (en la empresa, también los que aún no han entrado). */
+  tecnicosAsignables: Usuario[];
+  /** Crea (sin id) o edita una actividad. Devuelve el motivo si no se pudo, o null. */
+  guardarActividad: (b: BorradorActividad) => Promise<string | null>;
+  /** Cambia el estado (quien asigna o el técnico de la actividad). */
+  cambiarEstadoActividad: (id: string, estado: EstadoActividad) => Promise<string | null>;
+  /** Elimina una actividad (quien asigna). */
+  eliminarActividad: (id: string) => Promise<string | null>;
+  /** Modo empresa: carga las actividades de ese rango si aún no están (el calendario lo pide al navegar). */
+  asegurarActividades: (desde: string, hasta: string) => void;
 }
 
 const Ctx = createContext<Api | null>(null);
@@ -373,6 +414,12 @@ function DatosProvider({ children, modo, cambiarModo }: { children: React.ReactN
   // entró con la sesión guardada (sin red) y hay que confirmarla con Supabase antes de guardar
   const pendiente = useRef(false);
   const sinVerificar = useRef(false);
+  // Modo empresa: actividades de la tabla `actividades` (rango ya cargado) y técnicos de `miembros`
+  const [actsEmpresa, setActsEmpresa] = useState<Actividad[]>([]);
+  const actsRef = useRef(actsEmpresa);
+  actsRef.current = actsEmpresa;
+  const [tecnicosEmpresa, setTecnicosEmpresa] = useState<Usuario[]>([]);
+  const rangoActs = useRef<{ desde: string; hasta: string } | null>(null);
 
   /**
    * Adopta el espacio de la empresa (al cargar, al detectar cambios de otro equipo o tras un
@@ -541,6 +588,57 @@ function DatosProvider({ children, modo, cambiarModo }: { children: React.ReactN
       window.removeEventListener("offline", alPerderRed);
     };
   }, [modo, listo, adoptar]);
+
+  // Modo empresa: actividades del calendario (tabla propia, no el espacio) y técnicos de la
+  // organización; se recargan cada 30 s y al volver a la pestaña (otros asignan o cambian estados)
+  const recargarActividades = useCallback(async () => {
+    if (modo !== "empresa" || !orgId.current) return;
+    const hoyCo = fechaColombia();
+    const r = rangoActs.current ?? { desde: sumarDias(hoyCo, -62), hasta: sumarDias(hoyCo, 120) };
+    const lista = await listarActividades(orgId.current, r.desde, r.hasta);
+    if (lista) {
+      rangoActs.current = r;
+      setActsEmpresa(lista);
+    }
+  }, [modo]);
+  useEffect(() => {
+    if (modo !== "empresa" || !listo || !orgId.current) return;
+    void recargarActividades();
+    void listarTecnicosEmpresa(orgId.current).then((t) => t && setTecnicosEmpresa(t));
+    const id = setInterval(() => navigator.onLine && void recargarActividades(), 30000);
+    const alVolver = () => document.visibilityState === "visible" && void recargarActividades();
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", alVolver);
+    };
+  }, [modo, listo, recargarActividades]);
+
+  // Recordatorios dentro de la app (pedido de Magno): desde las 8:00 de Colombia, «Mañana: …» la
+  // víspera y «Hoy: …» el día, para el técnico asignado. Id fijo por clave: no se repiten.
+  const actsDelModo = modo === "empresa" ? actsEmpresa : s.actividades;
+  useEffect(() => {
+    if (!listo || !s.usuarioId) return;
+    const yo = s.usuarioId;
+    const revisar = () => {
+      const mias = actsDelModo.filter((a) => a.tecnicoId === yo);
+      if (!mias.length) return;
+      const ya = new Set(sRef.current.notificaciones.filter((n) => n.id.startsWith("rec-")).map((n) => n.id.slice(4)));
+      const nuevos = recordatoriosDebidos(mias, new Date(), ya, (id) => sRef.current.clientes.find((c) => c.id === id)?.nombre);
+      if (!nuevos.length) return;
+      setS((prev) => {
+        if (prev.usuarioId !== yo) return prev;
+        const existentes = new Set(prev.notificaciones.map((n) => n.id));
+        const nuevas: Notificacion[] = nuevos
+          .filter((r) => !existentes.has(`rec-${r.clave}`))
+          .map((r) => ({ id: `rec-${r.clave}`, para: r.para, texto: `${r.titulo} · ${r.cuerpo}`, actividadId: r.actividadId, fecha: r.momento, leida: false }));
+        return nuevas.length ? { ...prev, notificaciones: [...nuevas, ...prev.notificaciones] } : prev;
+      });
+    };
+    revisar();
+    const id = setInterval(revisar, 60000);
+    return () => clearInterval(id);
+  }, [listo, s.usuarioId, actsDelModo]);
 
   // Modo demo: carga lo guardado en el navegador y escucha a las demás pestañas
   useEffect(() => {
@@ -805,6 +903,55 @@ function DatosProvider({ children, modo, cambiarModo }: { children: React.ReactN
     /** Código visible: PREFIJO-001-26. */
     const codigo = (pref: string, n: number, anio: string) => `${pref}-${String(n).padStart(3, "0")}-${anio.slice(2)}`;
 
+    /** Contexto de las reglas de actividades con el estado dado (técnicos de la empresa incluidos). */
+    const ctxActividad = (prev: Estado) => ({
+      usuario: prev.usuarios.find((x) => x.id === prev.usuarioId),
+      usuarios: unirUsuarios(prev.usuarios, tecnicosEmpresa),
+      clientes: prev.clientes,
+      proyectos: prev.proyectos,
+      ahora: ahora(),
+      nuevoId: () => uid("act"),
+    });
+    /** Avisos dentro de la app y auditoría de un cambio de actividad. */
+    const conAvisos = (prev: Estado, r: reglasActividades.CambioActividad): Pick<Estado, "notificaciones" | "auditoria"> => ({
+      notificaciones: [...r.avisos.map((a) => ({ id: uid("n"), para: a.para, texto: a.texto, actividadId: a.actividadId, fecha: ahora(), leida: false })), ...prev.notificaciones],
+      auditoria: r.auditoria ? registrar(prev, r.auditoria[0], r.auditoria[1]) : prev.auditoria,
+    });
+    /**
+     * Aplica un cambio de actividad. Demo: sobre el estado (revalidado dentro de setS). Empresa:
+     * primero en pantalla, luego en la tabla con `enBase`; si la base lo rechaza (RLS, red), se
+     * vuelve a lo anterior, se recarga y se devuelve el motivo.
+     */
+    const aplicarActividad = async (
+      calc: (lista: Actividad[], prev: Estado) => reglasActividades.CambioActividad,
+      enBase: (r: reglasActividades.CambioActividad) => Promise<Actividad | string | null>,
+    ): Promise<string | null> => {
+      if (modo !== "empresa") {
+        const r = calc(sRef.current.actividades, sRef.current);
+        if (r.error) return r.error;
+        setS((prev) => {
+          const r2 = calc(prev.actividades, prev);
+          return r2.error ? prev : { ...prev, actividades: r2.actividades, ...conAvisos(prev, r2) };
+        });
+        return null;
+      }
+      if (!orgId.current) return "La sesión de la empresa no está lista.";
+      const antes = actsRef.current;
+      const r = calc(antes, sRef.current);
+      if (r.error) return r.error;
+      actsRef.current = r.actividades;
+      setActsEmpresa(r.actividades);
+      const res = await enBase(r);
+      if (typeof res === "string") {
+        setActsEmpresa(antes);
+        void recargarActividades();
+        return res;
+      }
+      if (res) setActsEmpresa((l) => l.map((a) => (a.id === res.id ? res : a)));
+      setS((prev) => ({ ...prev, ...conAvisos(prev, r) }));
+      return null;
+    };
+
     return {
       ...s,
       listo,
@@ -817,7 +964,9 @@ function DatosProvider({ children, modo, cambiarModo }: { children: React.ReactN
             const d = n.docId ? s.documentos.find((x) => x.id === n.docId) : undefined;
             if (d && !puedeVerDoc(usuario, d)) return false;
             const c = n.cuentaId ? s.cuentas.find((x) => x.id === n.cuentaId) : undefined;
-            return !c || puedeVerCuenta(usuario, c);
+            if (c && !puedeVerCuenta(usuario, c)) return false;
+            const a = n.actividadId ? actsDelModo.find((x) => x.id === n.actividadId) : undefined;
+            return !a || reglasActividades.puedeVerActividad(usuario, a);
           })
         : [],
 
@@ -1519,13 +1668,45 @@ function DatosProvider({ children, modo, cambiarModo }: { children: React.ReactN
         return conEquipos((prev) => reglasEquipos.eliminar(prev.equipos, id, prev.documentos, ctxEquipos(prev))).error;
       },
 
+      // Calendario de actividades: las reglas puras deciden (y dan los avisos); en la demo se
+      // aplican al estado y en la empresa a la tabla (primero en pantalla, luego en la base)
+      actividades: actsDelModo,
+      actividadesVisibles: actsDelModo.filter((a) => reglasActividades.puedeVerActividad(usuario, a)),
+      tecnicosAsignables: reglasActividades.asignables(unirUsuarios(s.usuarios, tecnicosEmpresa)),
+      guardarActividad(b) {
+        const id = modo === "empresa" ? nuevoUuid() : uid("act");
+        return aplicarActividad(
+          (lista, prev) => reglasActividades.guardarActividad(lista, b, { ...ctxActividad(prev), nuevoId: () => id }),
+          (r) => (b.id ? actualizarActividadEmpresa(r.actividad!) : crearActividadEmpresa(orgId.current!, r.actividad!)),
+        );
+      },
+      cambiarEstadoActividad(id, estado) {
+        return aplicarActividad(
+          (lista, prev) => reglasActividades.cambiarEstadoActividad(lista, id, estado, ctxActividad(prev)),
+          (r) => actualizarActividadEmpresa(r.actividad!, true),
+        );
+      },
+      eliminarActividad(id) {
+        return aplicarActividad(
+          (lista, prev) => reglasActividades.eliminarActividad(lista, id, ctxActividad(prev)),
+          () => eliminarActividadEmpresa(id),
+        );
+      },
+      asegurarActividades(desde, hasta) {
+        if (modo !== "empresa") return;
+        const r = rangoActs.current;
+        if (r && r.desde <= desde && r.hasta >= hasta) return;
+        rangoActs.current = r ? { desde: desde < r.desde ? desde : r.desde, hasta: hasta > r.hasta ? hasta : r.hasta } : { desde, hasta };
+        void recargarActividades();
+      },
+
       reiniciar() {
         // Solo la demo se restablece; el espacio de la empresa nunca se borra desde aquí
         if (modo !== "demo") return;
         setS((prev) => ({ ...inicial(), usuarioId: prev.usuarioId }));
       },
     };
-  }, [s, listo, usuario, registrar, transicion, errorGuardado, modo, organizacion, sincronizacion, cambiarModo]);
+  }, [s, listo, usuario, registrar, transicion, errorGuardado, modo, organizacion, sincronizacion, cambiarModo, actsDelModo, tecnicosEmpresa, recargarActividades]);
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }

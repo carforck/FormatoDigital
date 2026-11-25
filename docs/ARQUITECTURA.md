@@ -630,6 +630,7 @@ Comandos de prueba, opciones de la e2e (`SOLO`, `BASE`, `CHROME`) y stack: ver e
 | 14 | «Al digitar un cliente nuevo, que quede almacenado» | **Hecho:** al guardar el documento, el cliente nuevo queda en el directorio de la organización (también desde el técnico), sin duplicados por mayúsculas, tildes, puntuación o razón social (la ñ cuenta); un nombre que solo se parece se pregunta; si existe, se completan sus campos vacíos; el próximo reporte lo autollena |
 | 15 | «Al digitar Fortox no me cambia el formato… que el cambio se haga cuando escoja el proyecto de tipo Servicios Fortox» | **Hecho (formato de Fortox provisional):** «Tipo de proyecto» en el proyecto (lista en Configuración) y «Formato por defecto» en el cliente eligen la variante de formato; chip «Formato: Servicios Fortox», vista previa, detalle, PDF y portal en FORTOX; el documento guarda su variante. Falta el formato oficial de Fortox (logo, código, versión, colores) en `src/nucleo/variantes.ts` |
 | 16 | «Si de pronto no tengo el producto creado pueda agregar otro… en todos los campos que se pueda colocar otro» | **Hecho:** «＋ Agregar otro…» en los formularios (tipo de gasto, unidad, servicio del catálogo, sistema y tipo de equipo, listas del permiso) con el mismo almacén del asistente; lista en «Capacidades del núcleo». También: campos de 16 px en el celular (iPhone no acerca) y nombre de cliente pegado con su NIT separado |
+| 17 | Calendario en el inicio de Gerencia y del técnico: actividades que asigna el coordinador o la administración por día, con aviso al técnico el día anterior y el mismo día a las 8:00 a. m. | **Hecho (rama `calendario`):** `/app/calendario` (mes, semana, día), widget «Hoy / Mañana», avisos en la campana, Web Push con cron diario idempotente. Ver «Calendario de actividades» en el README. Falta activarlo en producción (migración 0016, claves VAPID y `CRON_SECRET`) |
 
 ### Pendiente
 
@@ -638,7 +639,12 @@ Comandos de prueba, opciones de la e2e (`SOLO`, `BASE`, `CHROME`) y stack: ver e
   (portal con login) y firma remota por enlace en el modo empresa. El alta de
   usuarios internos con login ya está (`/api/usuarios`).
 - Envío de correo desde la plataforma con Resend (PDF adjunto y enlace de
-  firma).
+  firma). El calendario deja el punto de extensión para el recordatorio por correo
+  (`otrosCanales` en `/api/cron/avisos-actividades`).
+- **0016 (`0016_actividades.sql`, calendario) aún no está aplicada en Supabase.** A
+  diferencia del resto, el calendario del modo empresa SÍ la necesita (sus actividades
+  viven en la tabla `actividades`): sin ella el calendario de la empresa queda vacío y
+  no guarda. Pasos en «Calendario de actividades» del README.
 - Órdenes de servicio en la interfaz.
 - Incluir los gastos reembolsables en las cuentas de cobro.
 - Requerimiento de materiales: planeado.

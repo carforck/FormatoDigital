@@ -23,6 +23,8 @@ export type Accion =
   | "cobros"
   | "proyectos"
   | "equipos"
+  | "agenda"
+  | "asignar_actividades"
   | "ver_cobros"
   | "usuarios"
   | "config"
@@ -35,9 +37,9 @@ export type Accion =
  * El cliente consulta sus cotizaciones (por `visibleCliente`) y sus cuentas emitidas.
  */
 const MATRIZ: Record<Rol, Accion[]> = {
-  tecnico: ["crear", "registrar_clientes", "equipos"],
-  supervisor: ["crear", "ver_todos", "revisar", "cerrar_permiso", "clientes", "registrar_clientes", "proyectos", "equipos"],
-  admin: ["crear", "cotizar", "ver_todos", "revisar", "cerrar_permiso", "clientes", "registrar_clientes", "cobros", "ver_cobros", "proyectos", "equipos", "usuarios", "config", "auditoria", "mapa"],
+  tecnico: ["crear", "registrar_clientes", "equipos", "agenda"],
+  supervisor: ["crear", "ver_todos", "revisar", "cerrar_permiso", "clientes", "registrar_clientes", "proyectos", "equipos", "agenda", "asignar_actividades"],
+  admin: ["crear", "cotizar", "ver_todos", "revisar", "cerrar_permiso", "clientes", "registrar_clientes", "cobros", "ver_cobros", "proyectos", "equipos", "agenda", "asignar_actividades", "usuarios", "config", "auditoria", "mapa"],
   cliente: ["firmar_cliente", "ver_cobros"],
 };
 
@@ -54,6 +56,8 @@ export const DESCRIPCION_ACCION: Record<Accion, string> = {
   cobros: "Crear y emitir cuentas de cobro (comercial)",
   proyectos: "Crear y gestionar proyectos",
   equipos: "Registrar, editar y retirar equipos de los clientes",
+  agenda: "Ver el calendario de actividades (el técnico, solo las suyas, y marca su estado)",
+  asignar_actividades: "Asignar actividades a los técnicos en el calendario (crear, editar, reasignar y eliminar)",
   ver_cobros: "Consultar cuentas de cobro",
   usuarios: "Gestionar usuarios y roles",
   config: "Configurar formatos y consecutivos",

@@ -187,6 +187,8 @@ export interface Notificacion {
   docId?: string;
   /** Cuenta de cobro a la que lleva el aviso (p. ej. «emitió la cuenta de cobro…»). */
   cuentaId?: string;
+  /** Actividad del calendario a la que lleva (asignación, cambio o recordatorio; @/modulos/actividades). */
+  actividadId?: string;
   fecha: string;
   leida: boolean;
 }

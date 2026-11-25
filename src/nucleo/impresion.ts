@@ -28,6 +28,8 @@ export interface ParamsImpresion {
   borrador?: Documento;
   /** Nombre del PDF (consecutivo · formato · cliente): va en ?t= para que el servidor lo ponga de título. */
   titulo?: string;
+  /** «Imprimir el mes»: filtros del lote (?mes=…, ver `queryExportar` de @/nucleo/exportar). */
+  lote?: URLSearchParams;
 }
 
 /** Ruta + query de la página actual, sin el prefijo de la ruta pública (el router lo agrega). */
@@ -74,6 +76,7 @@ export function abrirImpresion(router: Navegador, p: ParamsImpresion): string | 
     q.set("tipo", p.borrador.tipo);
     q.set("id", p.borrador.id);
   }
+  if (p.lote) p.lote.forEach((v, k) => q.set(k, v));
   if (p.titulo) q.set("t", tituloArchivo([p.titulo]));
   q.set("volver", volver);
   // Cada apertura imprime una vez sola (la marca evita repetirlo al volver con «adelante»)

@@ -400,6 +400,26 @@ proyectos y equipos siguen igual (el técnico legaliza sus gastos).
     borrador, sin `absolute` ni recorte en papel). Safari agrega su propio
     encabezado y pie (título y URL) según su configuración; eso no se controla
     desde la página.
+  - **Exportar mes** (pedido de Magno; botón «Exportar mes» en
+    `/app/documentos`, `src/components/docs/ExportarMes.tsx`; reglas puras en
+    `src/nucleo/exportar.ts`): filtra mes, formato, cliente, proyecto y estados
+    (por defecto aprobados y cerrados) entre lo que `puedeVerDoc` deja ver
+    (el técnico, lo suyo; el cliente, lo suyo aprobado o cerrado). Máximo 80
+    documentos por exportación (aviso desde 25).
+    - «Imprimir el mes»: `/imprimir?mes=AAAA-MM&tipo=&cliente=&proyecto=&estados=`
+      dibuja todas las hojas (`HojasDocumento`), cada documento desde una hoja
+      nueva y con su papel (páginas con nombre `fdA4`/`fdCarta`; Safari usa el
+      papel elegido). Título `ControlOne_<AAAA-MM>`.
+    - «Descargar ZIP»: en el navegador, cada documento se dibuja fuera de
+      pantalla y `html2canvas` + `jsPDF` (`src/nucleo/exportar-pdf.ts`, carga
+      diferida) arman un PDF por documento
+      (`<CODIGO>_<cliente>_<fecha>.pdf`, sin tildes); `JSZip` arma
+      `ControlOne_<AAAA-MM>.zip` con `indice.csv` (código, tipo, cliente,
+      fecha, estado, autor, archivo; UTF-8 con BOM). Barra de avance y
+      «Cancelar». El PDF del ZIP es imagen (texto no seleccionable).
+    - Claves del acta: en lote SIEMPRE enmascaradas, salvo `?claves=1` / la
+      casilla del diálogo y solo para quien tiene `puedeVerSensibles`.
+    - Pruebas: unitaria `exportar.test.ts`; e2e `exportar`.
 - **Ventanas modales** (`src/components/ui/useModal.ts`): Esc cierra, foco
   inicial dentro, foco atrapado y devuelto al botón que la abrió.
 

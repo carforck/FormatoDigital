@@ -7,17 +7,20 @@
  * ?volver= (regreso, solo rutas /app), ?n= (evita reimprimir al recargar), ?auto=0 (no imprime solo).
  * Datos sensibles (claves del acta de entrega): se imprimen tal cual solo para el autor, la
  * coordinación y la administración (`puedeVerSensibles`); para los demás, enmascarados (●●●●).
+ * «Imprimir el mes» (?mes=AAAA-MM&tipo=&cliente=&proyecto=&estados=&claves=1): todas las hojas de
+ * los documentos del mes que ve el perfil (@/nucleo/exportar), cada documento desde una hoja nueva;
+ * en lote las claves salen enmascaradas salvo ?claves=1 y solo para quien puede verlas.
  */
 import Link from "next/link";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Printer } from "lucide-react";
 
-import { ConClaves } from "@/components/docs/Claves";
-import { ConVariante } from "@/components/docs/VarianteFormato";
+import { HojasDocumento } from "@/components/docs/HojasDocumento";
 import { PlantillaCuentaCobro } from "@/modulos/cobros/PlantillaCuentaCobro";
 import { equiposAtendidos, equiposIdsDe } from "@/modulos/equipos/logica";
-import { clienteDoc, datosPara, empresaDe, infoDoc, prefijoDe } from "@/modulos/registro";
+import { clienteDoc, infoDoc, prefijoDe } from "@/modulos/registro";
+import { MAXIMO_EXPORTAR, esMes, filtrosDeQuery, papelDe, paraLote, seleccionarMes, tituloMes } from "@/nucleo/exportar";
 import { hoy, useDemo } from "@/nucleo/datos/DemoProvider";
 import { CLAVE_ORIGEN_IMPRESION, leerBorradorImpresion, tituloArchivo } from "@/nucleo/impresion";
 import { puedeUsarTipo, puedeVerCuenta, puedeVerDoc, puedeVerSensibles } from "@/nucleo/permisos";
@@ -29,6 +32,19 @@ import type { Documento, TipoDoc } from "@/nucleo/tipos";
  * navegador ajustara la hoja y a veces sacara una página en blanco.
  */
 const PAPEL: Partial<Record<TipoDoc, "A4" | "letter">> = { permiso: "A4", gasto: "A4" };
+
+/**
+ * «Imprimir el mes»: cada documento empieza en una hoja nueva y con su papel (páginas con nombre:
+ * Chrome y Edge las respetan; Safari usa el papel que se elija); el pie fijo de la cotización no se
+ * repite en las hojas de los demás documentos.
+ */
+const CSS_LOTE = `@page { margin: 0; } @page fdA4 { size: A4; margin: 0; } @page fdCarta { size: letter; margin: 0; }
+@media print {
+  .fd-lote-doc + .fd-lote-doc { break-before: page; page-break-before: always; }
+  .fd-papel-A4 { page: fdA4; } .fd-papel-letter { page: fdCarta; }
+  .fd-lote-doc .doc-pie-fijo .pie-cotizacion { position: static; margin-top: 0.4cm; }
+}
+@media screen { .fd-lote-doc + .fd-lote-doc { margin-top: 1.5rem; } }`;
 
 /** Solo rutas internas del aplicativo como destino de «Volver». */
 const destinoSeguro = (v: string | null) => (v && /^\/app(\/|\?|$)/.test(v) ? v : "/app/documentos");
@@ -60,9 +76,29 @@ function Imprimir() {
   const idDoc = params.get("doc");
   const idCuenta = params.get("cuenta");
   const claveBorrador = params.get("borrador");
+  const mes = params.get("mes");
 
   if (demo.listo && u) {
-    if (idCuenta) {
+    if (mes !== null) {
+      // «Imprimir el mes»: cada documento en su(s) hoja(s), tal como sale solo
+      const filtros = filtrosDeQuery(params);
+      const docs = seleccionarMes(u, demo.documentos, filtros);
+      const revelar = params.get("claves") === "1";
+      if (!esMes(mes)) error = "Mes no válido";
+      else if (docs.length === 0) error = "No hay documentos de ese mes con esos filtros para tu perfil";
+      else if (docs.length > MAXIMO_EXPORTAR) error = `Son ${docs.length} documentos: el máximo por impresión es ${MAXIMO_EXPORTAR}. Afina los filtros (tipo, cliente o proyecto).`;
+      else {
+        titulo = tituloMes(mes);
+        hojas = docs.map((d) => {
+          const { verSensibles } = paraLote(u, d, revelar);
+          return (
+            <section key={d.id} className={`fd-lote-doc fd-papel-${papelDe(d.tipo)}`} data-lote-doc={d.codigo} aria-label={d.codigo}>
+              <HojasDocumento doc={d} verSensibles={verSensibles} config={demo.config} equipos={equiposAtendidos(equiposIdsDe(d), demo.equiposVisibles)} />
+            </section>
+          );
+        });
+      }
+    } else if (idCuenta) {
       const c = demo.cuentas.find((x) => x.id === idCuenta);
       if (!c || !puedeVerCuenta(u, c)) error = "Cuenta de cobro no disponible para este perfil";
       else {
@@ -105,7 +141,6 @@ function Imprimir() {
       if (!doc) error = claveBorrador !== null ? "No encontré el borrador para imprimir. Vuelve al formulario e inténtalo de nuevo." : "Documento no disponible para este perfil";
       else {
         const info = infoDoc(doc.tipo);
-        const { Plantilla } = info;
         papel = PAPEL[doc.tipo] ?? null;
         if (!guardado) aviso = "Borrador sin guardar — guárdalo para asignarle su consecutivo.";
         else if (claveBorrador !== null && JSON.stringify([doc.datos, doc.equiposIds ?? []]) !== JSON.stringify([guardado.datos, guardado.equiposIds ?? []]))
@@ -117,13 +152,7 @@ function Imprimir() {
         // Claves del acta: impresas solo para quien puede verlas (el borrador es siempre del autor)
         const verSensibles = puedeVerSensibles(u, guardado ?? doc);
         // Con la variante de formato del documento (o la que resolvió el generador para el borrador)
-        hojas = (
-          <ConVariante variante={doc.variante} tipo={doc.tipo}>
-            <ConClaves modo={verSensibles ? "visibles" : "ocultas"}>
-              <Plantilla datos={datosPara(doc, verSensibles)} codigoDoc={doc.codigo} empresa={empresaDe(demo.config)} equipos={equipos} />
-            </ConClaves>
-          </ConVariante>
-        );
+        hojas = <HojasDocumento doc={doc} verSensibles={verSensibles} config={demo.config} equipos={equipos} />;
       }
     }
   }
@@ -244,7 +273,7 @@ function Imprimir() {
   return (
     <main className="fd-impresion-pagina min-h-screen bg-slate-100 print:bg-white">
       {/* Tamaño del papel del formato; márgenes en cero: cada hoja trae su margen interior */}
-      <style>{papel ? `@page { size: ${papel}; margin: 0; }` : "@page { margin: 0; }"}</style>
+      <style>{papel ? `@page { size: ${papel}; margin: 0; }` : mes !== null ? CSS_LOTE : "@page { margin: 0; }"}</style>
       {barra}
       {aviso && (
         <p role="status" className="print:hidden mx-auto mt-3 flex max-w-[816px] items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">

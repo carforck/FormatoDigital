@@ -40,7 +40,7 @@ export const CLIENTES_SEED: Cliente[] = [
   { id: "c-mirador", nit: "900.900.100-5", nombre: "Centro Comercial Mirador de la Bahía", direccion: "Av. Pedro de Heredia, Cartagena", contacto: "Luis Arrieta Gómez", cargo: "Supervisor de seguridad", correo: "seguridad@miradorbahia.example", telefono: "3209990011", sitio: "Cuarto de monitoreo" },
 ];
 
-/** Configuración de SOTEC (prefijos RT, PT, LG, COT, CC, PRY); también es la base del modo empresa. */
+/** Configuración de la demo (prefijos RT, PT, LG, COT, CC, PRY; NIT y banco ficticios). El modo empresa parte de `CONFIG_EMPRESA` (./configEmpresa), con los datos reales de SOTEC. */
 export const CONFIG_SEED: Config = {
   empresa: "SOTEC",
   nit: "900.000.000-0",

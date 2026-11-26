@@ -47,6 +47,10 @@ export interface Usuario {
 
 /** Tipo de persona del cliente (ver @/nucleo/personas). */
 export type TipoPersona = "juridica" | "natural";
+/** Servicio que se le carga al cliente (ver @/nucleo/servicios). Igual que public.clientes.servicio (0018). */
+export type TipoServicio = "gps_vehicular" | "internet" | "asistencia_tecnica" | "ninguno";
+/** Cada cuánto se cobra el servicio. */
+export type PeriodicidadServicio = "mensual" | "anual" | "unico";
 
 export interface Cliente {
   id: string;
@@ -61,6 +65,16 @@ export interface Cliente {
   nit?: string;
   /** Persona jurídica (empresa, con NIT) o natural (con cédula). Sin valor: jurídica (los clientes de antes). */
   tipoPersona?: TipoPersona;
+  /**
+   * Servicio que se le carga al cliente (pedido de Magno): GPS vehicular, internet, asistencia
+   * técnica o ninguno. Sin valor: «ninguno» (los clientes de antes y los creados desde un formato).
+   * Solo lo edita quien gestiona clientes (permiso `clientes`); ver @/nucleo/servicios.
+   */
+  servicio?: TipoServicio;
+  /** Valor del servicio en pesos (COP, entero). Obligatorio y mayor que 0 si hay servicio. */
+  valorServicio?: number;
+  /** Cada cuánto se cobra el valor. Sin valor: mensual. */
+  periodicidadServicio?: PeriodicidadServicio;
   /** Inactivo: sale de los selectores del generador, pero su historial se conserva. Por defecto, activo. */
   activo?: boolean;
   /**

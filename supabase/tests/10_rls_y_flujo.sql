@@ -988,4 +988,41 @@ do $$ begin
   assert (select tipo_persona from public.clientes where id = 'c0000000-0000-0000-0000-0000000000f2') = 'juridica', 'la administración cambia el tipo de persona';
 end $$;
 
+-- ------------------------------------------------- 16. clientes: servicio y valor (0018)
+do $$ begin
+  assert not exists (select 1 from public.clientes where servicio <> 'ninguno' or valor_servicio is not null), 'los clientes que ya existían quedan sin servicio';
+end $$;
+-- El técnico registra un cliente desde un formato: sin servicio ni valor
+select pg_temp.como('00000000-0000-0000-0000-0000000000a3');
+insert into public.clientes (id, organizacion_id, nombre)
+values ('c0000000-0000-0000-0000-0000000000f3', '10000000-0000-0000-0000-000000000001', 'Ferretería Inventada Tres');
+do $$ begin
+  insert into public.clientes (organizacion_id, nombre, servicio, valor_servicio)
+  values ('10000000-0000-0000-0000-000000000001', 'Transportes Inventados Cuatro', 'gps_vehicular', 85000);
+  raise exception 'FALLO: el técnico puso servicio y valor';
+exception when insufficient_privilege then null; end $$;
+do $$ begin
+  update public.clientes set servicio = 'internet', valor_servicio = 1 where id = 'c0000000-0000-0000-0000-0000000000f3';
+  if found then raise exception 'FALLO: el técnico cambió el servicio'; end if;
+end $$;
+reset role;
+do $$ begin
+  assert (select servicio = 'ninguno' and valor_servicio is null from public.clientes where id = 'c0000000-0000-0000-0000-0000000000f3'), 'el cliente del técnico queda sin servicio';
+end $$;
+-- La administración le pone servicio y valor; con servicio, el valor es obligatorio y mayor que 0
+select pg_temp.como('00000000-0000-0000-0000-0000000000a1');
+update public.clientes set servicio = 'gps_vehicular', valor_servicio = 85000 where id = 'c0000000-0000-0000-0000-0000000000f3';
+do $$ begin
+  update public.clientes set valor_servicio = 0 where id = 'c0000000-0000-0000-0000-0000000000f3';
+  raise exception 'FALLO: aceptó un servicio con valor 0';
+exception when check_violation then null; end $$;
+do $$ begin
+  update public.clientes set servicio = 'television' where id = 'c0000000-0000-0000-0000-0000000000f3';
+  raise exception 'FALLO: aceptó un servicio inválido';
+exception when check_violation then null; end $$;
+reset role;
+do $$ begin
+  assert (select servicio = 'gps_vehicular' and valor_servicio = 85000 and periodicidad_servicio = 'mensual' from public.clientes where id = 'c0000000-0000-0000-0000-0000000000f3'), 'la administración pone servicio y valor (mensual por defecto)';
+end $$;
+
 select 'OK: todas las pruebas pasaron' as resultado;

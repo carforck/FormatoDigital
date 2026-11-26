@@ -38,6 +38,7 @@ import { CATALOGO_SERVICIOS, IVA_GENERAL, type ServicioCatalogo } from "@/modulo
 import { infoDoc, prefijoDe } from "@/modulos/registro";
 import { COTIZACION_ELIMINADA, CONVERTIDO_EN } from "@/modulos/requerimientos/conversion";
 import { planCliente, planProyectoNuevo, type ProyectoPendiente } from "@/nucleo/clientes";
+import { normalizarServicio, validarServicio } from "@/nucleo/servicios";
 import { TIPO_PROYECTO_BASE, prefijoVariante, serieConsecutivo, type TipoProyecto } from "@/nucleo/variantes";
 import { buscarOpcion, comparable, limpiarOpcion } from "@/nucleo/opciones";
 import { CORRIGIO_EN_REVISION, puede, puedeConvertirRequerimiento, puedeCrearTipo, puedeEditarDoc, puedeFirmaClienteEnSitio, puedeRetirarDoc, puedeUsarTipo, puedeVerCuenta, puedeVerDoc, puedeVerProyecto } from "@/nucleo/permisos";
@@ -279,8 +280,8 @@ interface Api extends Estado, ApiEquipos {
   // Directorio y configuración
   /** Crea o actualiza un usuario (requiere `usuarios`). */
   actualizarUsuario: (u: Usuario) => void;
-  /** Crea o actualiza un cliente (requiere `clientes`). */
-  guardarCliente: (c: Cliente) => void;
+  /** Crea o actualiza un cliente (requiere `clientes`). Devuelve el motivo si no se guarda (p. ej. servicio sin valor). */
+  guardarCliente: (c: Cliente) => string | null;
   /** Activa o desactiva un cliente (sale de los selectores; el historial se conserva). */
   cambiarActivoCliente: (id: string, activo: boolean) => void;
   /** Elimina un cliente sin documentos, proyectos ni cuentas. Devuelve el motivo si no se puede. */
@@ -1201,8 +1202,12 @@ function DatosProvider({ children, modo, cambiarModo }: { children: React.ReactN
         });
       },
 
-      guardarCliente(c) {
-        if (!usuario || !puede(usuario.rol, "clientes")) return;
+      guardarCliente(dato) {
+        if (!usuario || !puede(usuario.rol, "clientes")) return "Sin permiso para gestionar clientes.";
+        // Servicio y valor (pedido de Magno): con servicio, el valor es obligatorio y mayor que 0
+        const error = validarServicio(dato);
+        if (error) return error;
+        const c = normalizarServicio(dato);
         setS((prev) => {
           const existe = prev.clientes.some((x) => x.id === c.id);
           return {
@@ -1211,6 +1216,7 @@ function DatosProvider({ children, modo, cambiarModo }: { children: React.ReactN
             auditoria: registrar(prev, existe ? "Actualizó cliente" : "Creó cliente", c.nombre),
           };
         });
+        return null;
       },
 
       clientesActivos: s.clientes.filter((c) => c.activo !== false),

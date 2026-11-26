@@ -3518,7 +3518,9 @@ async function requerimiento(b, errores) {
 /**
  * Clientes por tipo de persona (pedido de Magno): jurídica (NIT) o natural (cédula), filtro
  * «Todos · Jurídicos · Naturales» con sus cuentas, insignia en cada tarjeta y sin «· ·» ni puntos
- * sueltos cuando faltan el contacto, el cargo o el teléfono. Datos ficticios.
+ * sueltos cuando faltan el contacto, el cargo o el teléfono. Servicio que se le carga (GPS vehicular,
+ * Internet, Asistencia técnica o Ningún servicio) con su valor en COP: crear, validar, editar,
+ * filtrar y que el técnico no lo vea. Datos ficticios. CAPTURAS_CLIENTES=dir guarda el formulario a 390 px.
  */
 async function clientes(b, errores) {
   console.log("\n— Clientes: persona jurídica o natural, sin separadores sueltos");
@@ -3616,6 +3618,106 @@ async function clientes(b, errores) {
   const pid = (await estado()).proyectos[0].id;
   await ir(`/app/proyectos/ver?id=${pid}`);
   ok(!(await p.evaluate(() => document.querySelector("main").innerText.includes("Contacto del cliente"))), "proyecto: sin contacto ni cargo no queda la línea con «·» suelto");
+
+  // ── Servicio que se le carga (pedido de Magno): GPS vehicular, Internet, Asistencia técnica o Ningún servicio, con su valor
+  const plano = (x) => (x || "").replace(/\s+/g, " ");
+  const dir = process.env.CAPTURAS_CLIENTES || "";
+  if (dir) fs.mkdirSync(dir, { recursive: true });
+  const radioServicio = (et) => clic(p, et, 'main form [role=radiogroup][aria-label="Tipo de servicio"] [role=radio]');
+  const valorCampo = () => p.evaluate(() => document.querySelector("#valor-servicio")?.value ?? null);
+  const escribirValor = async (v) => {
+    await p.focus("#valor-servicio");
+    await p.evaluate(() => document.querySelector("#valor-servicio").select());
+    await p.keyboard.press("Backspace");
+    await p.type("#valor-servicio", v);
+  };
+  await ir("/app/clientes");
+  t = await p.evaluate(() => [...document.querySelectorAll('main button[aria-label^="Editar"]')].map((x) => ({ nombre: x.getAttribute("aria-label").slice(7), texto: x.innerText, servicio: x.querySelector("[data-servicio]")?.getAttribute("data-servicio") || "ninguno" })));
+  const bahia = t.find((x) => x.nombre === "Centro Logístico Bahía");
+  ok(bahia && bahia.servicio === "gps_vehicular" && plano(bahia.texto).includes("GPS vehicular · $ 85.000 /mes"), `la tarjeta muestra el servicio y su valor (${bahia && JSON.stringify(plano(bahia.texto))})`);
+  ok(t.some((x) => x.servicio === "ninguno" && !/Ningún servicio|\$/.test(x.texto)), "un cliente sin servicio (de antes) no lleva etiqueta ni valor");
+
+  // Filtro por servicio
+  await p.select('main select[aria-label="Filtrar por servicio"]', "gps_vehicular");
+  await sleep(250);
+  t = await tarjetas();
+  ok(t.length >= 1 && t.every((x) => x.texto.includes("GPS vehicular")), `«GPS vehicular» deja solo esos clientes (${t.map((x) => x.nombre).join(", ")})`);
+  await p.select('main select[aria-label="Filtrar por servicio"]', "ninguno");
+  await sleep(250);
+  t = await tarjetas();
+  ok(t.length >= 1 && t.every((x) => !x.texto.includes("$")), "«Ningún servicio» deja los clientes sin valor (incluidos los de antes)");
+  await p.select('main select[aria-label="Filtrar por servicio"]', "todos");
+  await sleep(250);
+
+  // Nuevo cliente con servicio: valor obligatorio, formato COP y mensual por defecto
+  await clic(p, "Nuevo cliente");
+  ok(await p.evaluate(() => document.querySelector('main form [aria-label="Tipo de servicio"] [aria-checked="true"]')?.textContent.includes("Ningún servicio")), "por defecto: «Ningún servicio»");
+  ok((await valorCampo()) === null, "sin servicio no se pide el valor");
+  await (await p.$$("main form input"))[0].type("Transportes Ficticios Seis S.A.S.");
+  await radioServicio("GPS vehicular");
+  ok((await valorCampo()) === "", "con servicio aparece el campo «Valor del servicio (COP)»");
+  ok((await p.evaluate(() => document.querySelector('main form select[aria-label="Periodicidad del servicio"]')?.value)) === "mensual", "periodicidad mensual por defecto");
+  const nAntes = (await estado()).clientes.length;
+  await clic(p, "Guardar", "form button[type=submit]");
+  await sleep(250);
+  const alerta = await p.evaluate(() => document.querySelector("#error-servicio")?.textContent || "");
+  ok(alerta.includes("Escribe el valor del servicio de GPS vehicular") && (await estado()).clientes.length === nAntes, `sin valor no se guarda y lo dice en español («${alerta}»)`);
+  ok(await p.evaluate(() => document.activeElement?.id === "valor-servicio" && document.querySelector("#valor-servicio").getAttribute("aria-invalid") === "true"), "el foco va al valor, marcado como inválido");
+  await escribirValor("0");
+  await clic(p, "Guardar", "form button[type=submit]");
+  await sleep(250);
+  ok((await estado()).clientes.length === nAntes && (await p.evaluate(() => !!document.querySelector("#error-servicio"))), "valor $ 0: tampoco se guarda");
+  await escribirValor("1250000");
+  ok((await valorCampo()) === "1.250.000", `el valor se ve con puntos de miles (${await valorCampo()})`);
+  if (dir) {
+    await p.setViewport({ width: 390, height: 844 });
+    await sleep(300);
+    await p.evaluate(() => document.querySelector('main form [aria-label="Tipo de servicio"]').scrollIntoView({ block: "center" }));
+    await sleep(200);
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "390 px: el formulario con servicio no se desborda");
+    await p.screenshot({ path: path.join(dir, "cliente-servicio-390.png"), fullPage: false });
+    await p.setViewport({ width: 1440, height: 900 });
+    await sleep(200);
+  }
+  await clic(p, "Guardar", "form button[type=submit]");
+  await sleep(300);
+  let seis = (await estado()).clientes.find((c) => c.nombre === "Transportes Ficticios Seis S.A.S.");
+  ok(seis && seis.servicio === "gps_vehicular" && seis.valorServicio === 1250000 && seis.periodicidadServicio === "mensual", `se guarda GPS vehicular, $ 1.250.000, mensual (${seis && JSON.stringify([seis.servicio, seis.valorServicio, seis.periodicidadServicio])})`);
+  t = await tarjetas();
+  ok(plano(t.find((x) => x.nombre === "Transportes Ficticios Seis S.A.S.")?.texto).includes("GPS vehicular · $ 1.250.000 /mes"), "su tarjeta: «GPS vehicular · $ 1.250.000 /mes»");
+
+  // Editar: otro servicio, valor y periodicidad; luego quitarle el servicio
+  await clic(p, "Transportes Ficticios Seis S.A.S.", "main button[aria-label]");
+  ok((await valorCampo()) === "1.250.000" && (await p.evaluate(() => document.querySelector('main form [aria-label="Tipo de servicio"] [aria-checked="true"]')?.textContent.includes("GPS vehicular"))), "al editar conserva servicio y valor");
+  await radioServicio("Internet");
+  await escribirValor("99.000");
+  await p.select('main form select[aria-label="Periodicidad del servicio"]', "anual");
+  await clic(p, "Guardar", "form button[type=submit]");
+  await sleep(300);
+  seis = (await estado()).clientes.find((c) => c.id === seis.id);
+  ok(seis.servicio === "internet" && seis.valorServicio === 99000 && seis.periodicidadServicio === "anual", `se cambia a Internet, $ 99.000, anual (${JSON.stringify([seis.servicio, seis.valorServicio, seis.periodicidadServicio])})`);
+  ok(plano((await tarjetas()).find((x) => x.nombre === "Transportes Ficticios Seis S.A.S.")?.texto).includes("Internet · $ 99.000 /año"), "su tarjeta: «Internet · $ 99.000 /año»");
+  await clic(p, "Transportes Ficticios Seis S.A.S.", "main button[aria-label]");
+  await radioServicio("Ningún servicio");
+  ok((await valorCampo()) === null, "«Ningún servicio» oculta el valor");
+  await clic(p, "Guardar", "form button[type=submit]");
+  await sleep(300);
+  seis = (await estado()).clientes.find((c) => c.id === seis.id);
+  ok(seis.servicio === "ninguno" && seis.valorServicio === undefined && seis.periodicidadServicio === undefined, "sin servicio se guarda sin valor ni periodicidad");
+
+  // Ficha del proyecto: la administración ve el servicio del cliente; el técnico, no
+  const pBahia = (await estado()).proyectos.find((x) => x.clienteId === "c-puerto" && x.estado === "activo");
+  await ir(`/app/proyectos/ver?id=${pBahia.id}`);
+  ok(plano(await p.evaluate(() => document.querySelector("main").innerText)).includes("Servicio del cliente GPS vehicular · $ 85.000 /mes"), "proyecto: la administración ve «Servicio del cliente»");
+  await comoUsuario(p, "u-tec2");
+  await ir(`/app/proyectos/ver?id=${pBahia.id}`);
+  let txt = plano(await p.evaluate(() => document.querySelector("main").innerText));
+  ok(!txt.includes("Servicio del cliente") && !txt.includes("85.000"), "proyecto: el técnico no ve el servicio ni el valor");
+  await ir("/app/clientes");
+  ok((await p.evaluate(() => document.querySelector("main").innerText)).includes("Acceso restringido"), "el técnico no entra al directorio (no ve ni pone el valor)");
+  await ir("/app/nuevo/reporte", 900);
+  txt = plano(await p.evaluate(() => document.body.innerText));
+  ok(!txt.includes("85.000") && !txt.includes("Valor del servicio"), "el asistente del técnico no muestra el valor del servicio");
   await p.close();
 }
 

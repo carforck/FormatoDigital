@@ -31,10 +31,11 @@ export const USUARIOS_SEED: Usuario[] = [
 ];
 
 /** Clientes ficticios en Cartagena. */
+// Servicio que se le carga (pedido de Magno), valores ficticios: Los Robles y Mirador sin servicio
 export const CLIENTES_SEED: Cliente[] = [
-  { id: "c-clay", nit: "900.100.200-1", nombre: "Ladrillera Arcillas del Caribe", direccion: "Zona Industrial, Cartagena", contacto: "Ing. Daniel Ortega", cargo: "Ing. sistemas", correo: "sistemas@arcillasdelcaribe.example", telefono: "3000000000", sitio: "Área de hornos" },
-  { id: "c-tango", nit: "900.300.400-2", nombre: "Constructora Horizonte Azul", direccion: "Bocagrande, Cartagena", contacto: "Arq. Laura Méndez", cargo: "Residente de obra", correo: "obra@horizonteazul.example", telefono: "3001112233", sitio: "Hotel Brisas del Mar" },
-  { id: "c-puerto", nit: "900.500.600-3", nombre: "Centro Logístico Bahía", direccion: "Mamonal Km 5, Cartagena", contacto: "Jorge Salcedo", cargo: "Jefe de seguridad", correo: "seguridad@logisticabahia.example", telefono: "3014445566", sitio: "Patio 2" },
+  { id: "c-clay", nit: "900.100.200-1", nombre: "Ladrillera Arcillas del Caribe", direccion: "Zona Industrial, Cartagena", contacto: "Ing. Daniel Ortega", cargo: "Ing. sistemas", correo: "sistemas@arcillasdelcaribe.example", telefono: "3000000000", sitio: "Área de hornos", servicio: "internet", valorServicio: 350000, periodicidadServicio: "mensual" },
+  { id: "c-tango", nit: "900.300.400-2", nombre: "Constructora Horizonte Azul", direccion: "Bocagrande, Cartagena", contacto: "Arq. Laura Méndez", cargo: "Residente de obra", correo: "obra@horizonteazul.example", telefono: "3001112233", sitio: "Hotel Brisas del Mar", servicio: "asistencia_tecnica", valorServicio: 1200000, periodicidadServicio: "anual" },
+  { id: "c-puerto", nit: "900.500.600-3", nombre: "Centro Logístico Bahía", direccion: "Mamonal Km 5, Cartagena", contacto: "Jorge Salcedo", cargo: "Jefe de seguridad", correo: "seguridad@logisticabahia.example", telefono: "3014445566", sitio: "Patio 2", servicio: "gps_vehicular", valorServicio: 85000, periodicidadServicio: "mensual" },
   { id: "c-conj", nit: "900.700.800-4", nombre: "Conjunto Residencial Los Robles", direccion: "Barrio Los Robles, Cartagena", contacto: "Patricia Ríos", cargo: "Administradora", correo: "admin@losrobles.example", telefono: "3157778899", sitio: "Portería principal" },
   // Sitio donde SOTEC presta servicios para Fortox (ficticio): su proyecto es de tipo «Servicios Fortox»
   { id: "c-mirador", nit: "900.900.100-5", nombre: "Centro Comercial Mirador de la Bahía", direccion: "Av. Pedro de Heredia, Cartagena", contacto: "Luis Arrieta Gómez", cargo: "Supervisor de seguridad", correo: "seguridad@miradorbahia.example", telefono: "3209990011", sitio: "Cuarto de monitoreo" },

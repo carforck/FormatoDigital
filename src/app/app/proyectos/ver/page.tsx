@@ -10,7 +10,7 @@
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarDays, CircleDollarSign, FileText, Lock, MapPin, Pause, PenLine, Play, Plus, Receipt, Trash2, UserRound, Wallet } from "lucide-react";
+import { BadgeDollarSign, CalendarDays, CircleDollarSign, FileText, Lock, MapPin, Pause, PenLine, Play, Plus, Receipt, Trash2, UserRound, Wallet } from "lucide-react";
 
 import { BarraPresupuesto } from "@/components/proyectos/piezas";
 import { Volver, marcarEdicion } from "@/components/ui/volver";
@@ -26,6 +26,7 @@ import { cop } from "@/nucleo/letras";
 import { puede, puedeCrearTipo, puedeUsarTipo, puedeVerProyecto } from "@/nucleo/permisos";
 import { resumenProyecto } from "@/nucleo/proyectos";
 import { unirDatos } from "@/nucleo/personas";
+import { SERVICIOS, servicioDe, valorServicioTexto } from "@/nucleo/servicios";
 import { rutaCuenta, rutaDoc } from "@/nucleo/rutas";
 import type { TipoDoc } from "@/nucleo/tipos";
 
@@ -174,6 +175,16 @@ function Detalle() {
                 <dd className="break-words text-slate-800">
                   {unirDatos([cliente.contacto, cliente.cargo])}
                 </dd>
+              </div>
+            </div>
+          )}
+          {/* Servicio que se le carga al cliente: solo quien gestiona clientes (el técnico no ve el valor) */}
+          {cliente && puede(u.rol, "clientes") && (
+            <div className="flex min-w-0 gap-2" data-servicio-cliente={servicioDe(cliente)}>
+              <BadgeDollarSign className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+              <div className="min-w-0">
+                <dt className="text-xs text-slate-500">Servicio del cliente</dt>
+                <dd className="break-words text-slate-800">{unirDatos([SERVICIOS[servicioDe(cliente)], valorServicioTexto(cliente)])}</dd>
               </div>
             </div>
           )}

@@ -142,7 +142,8 @@ export function planCliente(clientes: Cliente[], doc: Documento, idNuevo: string
     const { cliente, campos } = completarVacios(existente, datos);
     return { accion: "enlazar", cliente, campos };
   }
-  const nuevo: Cliente = { id: idNuevo, nombre, nit: "", direccion: "", contacto: "", cargo: "", correo: "", telefono: "", sitio: "" };
+  // Sin servicio: el valor lo pone después quien gestiona clientes (el técnico no lo ve ni lo pone)
+  const nuevo: Cliente = { id: idNuevo, nombre, nit: "", direccion: "", contacto: "", cargo: "", correo: "", telefono: "", sitio: "", servicio: "ninguno" };
   return { accion: "crear", cliente: completarVacios(nuevo, datos).cliente };
 }
 

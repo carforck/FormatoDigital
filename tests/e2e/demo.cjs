@@ -3871,7 +3871,7 @@ async function exportar(b, errores) {
     }).observe(document, { subtree: true, childList: true, characterData: true });
   }, CLAVES);
   await p.setViewport({ width: 1280, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   await clic(p, "Administrador");

@@ -52,6 +52,7 @@ import {
   notificacionesSeed,
   proyectosSeed,
 } from "@/nucleo/datos/seed";
+import { CONFIG_EMPRESA, configEmpresa } from "@/nucleo/datos/configEmpresa";
 import type { Auditoria, Cliente, Config, Documento, EnlaceFirma, EstadoProyecto, Notificacion, Proyecto, Rol, TipoDoc, Usuario } from "@/nucleo/tipos";
 import {
   cerrarSesion,
@@ -142,7 +143,7 @@ function inicial(): Estado {
   };
 }
 
-/** Espacio vacío de una empresa real: sin datos de ejemplo; la configuración parte de la de SOTEC. */
+/** Espacio vacío de una empresa real: sin datos de ejemplo; la configuración, la real de SOTEC (`CONFIG_EMPRESA`). */
 function inicialEmpresa(): Estado {
   return {
     usuarioId: null,
@@ -151,7 +152,7 @@ function inicialEmpresa(): Estado {
     documentos: [],
     notificaciones: [],
     auditoria: [],
-    config: CONFIG_SEED,
+    config: CONFIG_EMPRESA,
     cuentas: [],
     proyectos: [],
     equipos: [],
@@ -173,7 +174,8 @@ function desdeEspacio(e: Espacio, ses: Sesion): Estado {
   return {
     ...base,
     ...g,
-    config: { ...base.config, ...(g.config ?? {}) },
+    // Sin los valores de ejemplo de la demo (NIT, banco) que un espacio pudo guardar
+    config: configEmpresa(g.config),
     // Los consecutivos solo avanzan: si faltan o quedaron atrás, se reconstruyen desde lo ya emitido (no se reutilizan números)
     consecutivos: maximos(g.consecutivos ?? {}, contadoresDe(g.documentos ?? [], g.cuentas ?? [], g.proyectos ?? [])),
     usuarios: yo ? usuarios.map((u) => (u.id === yo.id ? { ...u, rol: ses.usuario.rol, email: ses.usuario.email, activo: true } : u)) : [ses.usuario, ...usuarios],

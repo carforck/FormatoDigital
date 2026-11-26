@@ -6,6 +6,7 @@
  */
 
 import { LogoFormato } from "@/components/docs/Encabezado";
+import { cn } from "@/lib/utils";
 import { cop, pesosEnLetras } from "@/nucleo/letras";
 import { documentoCliente, tipoPersonaDe } from "@/nucleo/personas";
 import type { Cliente, Config, Documento, Proyecto } from "@/nucleo/tipos";
@@ -140,12 +141,17 @@ export function PlantillaCuentaCobro({ cuenta, cliente, proyecto, config, docume
           </tfoot>
         </table>
 
-        <div className="mt-4 rounded border border-black p-2">
-          <p>
-            <strong>Favor consignar en:</strong> {config.banco} · Cuenta de {config.tipoCuenta.toLowerCase()} No. {config.numeroCuenta} · a nombre de {config.titularCuenta}
-          </p>
-          {cuenta.notas && <p className="mt-1">{cuenta.notas}</p>}
-        </div>
+        {/* Sin banco ni número de cuenta en Configuración (empresa recién creada) no sale «Favor consignar en» a medias */}
+        {(config.numeroCuenta?.trim() || cuenta.notas) && (
+          <div className="mt-4 rounded border border-black p-2">
+            {config.numeroCuenta?.trim() && (
+              <p>
+                <strong>Favor consignar en:</strong> {[config.banco?.trim(), `Cuenta de ${config.tipoCuenta.toLowerCase()} No. ${config.numeroCuenta.trim()}`, config.titularCuenta?.trim() && `a nombre de ${config.titularCuenta.trim()}`].filter(Boolean).join(" · ")}
+              </p>
+            )}
+            {cuenta.notas && <p className={cn(config.numeroCuenta?.trim() && "mt-1")}>{cuenta.notas}</p>}
+          </div>
+        )}
 
         <div className="mt-14 w-64">
           <div className="border-t border-black pt-1">

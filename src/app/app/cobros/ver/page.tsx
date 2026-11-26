@@ -162,7 +162,7 @@ function Ver() {
           correo={cliente?.correo ?? ""}
           telefono={cliente?.telefono ?? ""}
           asunto={`Cuenta de cobro ${c.codigo} · ${demo.config.empresa}`}
-          mensaje={`Cordial saludo${cliente?.contacto ? `, ${cliente.contacto}` : ""}.\n\n${demo.config.empresa} le remite la cuenta de cobro ${c.codigo} por ${cop(total)}, por concepto de: ${c.concepto}.\n\nFavor consignar en ${demo.config.banco}, cuenta de ${demo.config.tipoCuenta.toLowerCase()} No. ${demo.config.numeroCuenta}. Quedamos atentos.`}
+          mensaje={`Cordial saludo${cliente?.contacto ? `, ${cliente.contacto}` : ""}.\n\n${demo.config.empresa} le remite la cuenta de cobro ${c.codigo} por ${cop(total)}, por concepto de: ${c.concepto}.\n\n${demo.config.numeroCuenta?.trim() ? `Favor consignar en ${[demo.config.banco?.trim(), `cuenta de ${demo.config.tipoCuenta.toLowerCase()} No. ${demo.config.numeroCuenta.trim()}`].filter(Boolean).join(", ")}. ` : ""}Quedamos atentos.`}
           onEnviado={(canal, destino) => demo.registrarEnvio({ cuentaId: c.id }, canal, destino)}
           onCerrar={() => setEnviar(false)}
         />

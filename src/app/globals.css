@@ -81,6 +81,16 @@
   /* Cotización: pie repetido en cada hoja (posición fija) con su espacio reservado abajo */
   .doc-print.doc-pie-fijo { padding-bottom: 1.7cm !important; }
   .doc-pie-fijo .pie-cotizacion { position: fixed; left: 1cm; right: 1cm; bottom: 0.6cm; background: #fff; }
+  /*
+   * iPhone/iPad (Safari y Chrome usan WebKit de iOS): ahí `position: fixed` al imprimir se mide
+   * contra la pantalla del celular y no contra la hoja: el pie salía angosto, a media página y
+   * tapando las observaciones (COT-007-26). En iOS va en el flujo, al final del documento.
+   * `-webkit-touch-callout` solo lo soporta WebKit de iOS (no Safari de escritorio ni Chrome).
+   */
+  @supports (-webkit-touch-callout: none) {
+    .doc-print.doc-pie-fijo { padding-bottom: 0.8cm !important; }
+    .doc-pie-fijo .pie-cotizacion { position: static; margin-top: 0.4cm; }
+  }
   .break-inside-avoid { break-inside: avoid; page-break-inside: avoid; }
   .break-after-avoid { break-after: avoid; page-break-after: avoid; }
   /* Si una hoja ocupa más de una página, la continuación conserva el margen interior */

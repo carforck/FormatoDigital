@@ -5,6 +5,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { LOGO_CONTROLONE, LOGO_SOTEC, LOGO_SOTEC_OSCURO, logoBarra, logoFormato, nombreMarca } from "../../src/nucleo/marca";
+import { CONFIG_EMPRESA, configEmpresa } from "../../src/nucleo/datos/configEmpresa";
+import { CONFIG_SEED } from "../../src/nucleo/datos/seed";
+import { empresaDe } from "../../src/modulos/registro";
 
 let fallos = 0;
 let casos = 0;
@@ -37,6 +40,22 @@ for (const f of ["components/shell/AppShell.tsx", "components/docs/Encabezado.ts
 // El logo de los formatos de la demo no lleva «by SOTEC» debajo (el crédito va en el pie)
 const enc = fs.readFileSync(path.join(raiz, "components/docs/Encabezado.tsx"), "utf8");
 igual("Encabezado: el logo no lleva «by SOTEC»", />\s*by SOTEC\s*</.test(enc), false);
+
+// Datos de la empresa en el pie (Magno, 2026-11-26: «El Nit es 901211578-9»): la empresa usa los reales
+// de SOTEC; la demo sigue con NIT y banco ficticios. Un espacio que guardó los de ejemplo se corrige al cargar.
+igual("demo: NIT ficticio", CONFIG_SEED.nit, "900.000.000-0");
+igual("demo: banco ficticio", CONFIG_SEED.banco, "Banco de Ejemplo");
+igual("empresa: NIT de SOTEC", CONFIG_EMPRESA.nit, "901.211.578-9");
+igual("empresa: sin banco ni cuenta de ejemplo", [CONFIG_EMPRESA.banco, CONFIG_EMPRESA.numeroCuenta], ["", ""]);
+igual("empresa: correo de SOTEC", CONFIG_EMPRESA.correo, "info@sotecse.com");
+igual("empresa: el pie dice el NIT de SOTEC", empresaDe(configEmpresa(undefined)).nit, "NIT 901.211.578-9");
+const viejo = configEmpresa({ ...CONFIG_SEED, telefono: "300 111 2233" });
+igual("espacio con el NIT de ejemplo guardado → NIT de SOTEC", empresaDe(viejo).nit, "NIT 901.211.578-9");
+igual("espacio con el NIT de ejemplo escrito distinto → NIT de SOTEC", configEmpresa({ nit: "NIT 9000000000" }).nit, "901.211.578-9");
+igual("espacio con el banco de ejemplo guardado → vacío", [viejo.banco, viejo.numeroCuenta], ["", ""]);
+igual("espacio viejo: lo demás se respeta (celular)", viejo.telefono, "300 111 2233");
+igual("NIT escrito por la administración se respeta", configEmpresa({ nit: "901211578-9" }).nit, "901211578-9");
+igual("banco escrito por la administración se respeta", configEmpresa({ banco: "Bancolombia", numeroCuenta: "123-456789-01" }).banco, "Bancolombia");
 
 console.log(`${casos - fallos}/${casos} casos de marca correctos`);
 if (fallos) process.exit(1);

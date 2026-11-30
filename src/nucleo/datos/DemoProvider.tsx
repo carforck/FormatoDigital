@@ -8,10 +8,13 @@
  * Dos modos (`Modo`, elegido en /acceso y recordado por `./empresa.ts`):
  * - «demo»: datos ficticios de `./seed.ts` en localStorage (`KEY`); las
  *   pestañas se sincronizan con el evento `storage`.
- * - «empresa»: el estado completo por organización en `public.espacios`
- *   (`./empresa.ts`) con versión optimista: guardado agrupado, respaldo local,
- *   sondeo de cambios de otros equipos y estado de sincronización. Sin conexión
- *   trabaja con la copia local del espacio y sincroniza al volver la red.
+ * - «empresa»: el estado por organización en `public.espacios` (`./empresa.ts`),
+ *   leído ya filtrado por rol y guardado como PARCHE por elemento (`./cambios.ts`)
+ *   que la base valida (0016). Versión optimista: si otro equipo guardó antes, el
+ *   parche se rebasa sobre lo más reciente sin descartar lo local (solo un elemento
+ *   que cambió en los dos lados queda aparte con aviso). Guardado agrupado, copia
+ *   local, sondeo de cambios de otros equipos y estado de sincronización. Sin
+ *   conexión trabaja con la copia local más el parche pendiente.
  *
  * Reglas: cada acción revalida contra el estado más reciente dentro de `setS`
  * y no hace nada si ya no aplica (doble clic, otra pestaña, rol); los
@@ -42,6 +45,7 @@ import { normalizarServicio, validarServicio } from "@/nucleo/servicios";
 import { TIPO_PROYECTO_BASE, prefijoVariante, serieConsecutivo, type TipoProyecto } from "@/nucleo/variantes";
 import { buscarOpcion, comparable, limpiarOpcion } from "@/nucleo/opciones";
 import { CORRIGIO_EN_REVISION, puede, puedeConvertirRequerimiento, puedeCrearTipo, puedeEditarDoc, puedeFirmaClienteEnSitio, puedeRetirarDoc, puedeUsarTipo, puedeVerCuenta, puedeVerDoc, puedeVerProyecto } from "@/nucleo/permisos";
+import { aplicarCambios, calcularCambios, rebasar, vacio, type Cambios, type EstadoCompartido } from "@/nucleo/datos/cambios";
 import {
   CLIENTES_SEED,
   CONFIG_SEED,
@@ -75,7 +79,7 @@ import {
 } from "@/nucleo/datos/empresa";
 
 // Subir la versión al cambiar la semilla: los navegadores cargan los datos nuevos
-const KEY = "sotec-demo-v11";
+const KEY = "sotec-demo-v12";
 /** Evento del historial cuando la firma del cliente en sitio se anula al salir de revisión (igual en 0013). */
 const CERRADO_EN_SITIO = "Cerrado con la firma del cliente en sitio";
 export const FIRMA_ANULADA = "Se anuló la firma del cliente (el contenido cambió)";
@@ -163,15 +167,13 @@ function inicialEmpresa(): Estado {
 }
 
 /**
- * Estado de la empresa a partir del espacio guardado y la sesión (el usuario y su rol salen de Supabase).
- * Lo que falte en un espacio viejo se completa con el estado vacío; el rol y el correo de Supabase
- * mandan sobre lo guardado, y en el primer ingreso el usuario se agrega a la lista.
+ * Estado confirmado de la empresa a partir del espacio leído (ya filtrado por rol): lo que falte
+ * en un espacio viejo se completa con el estado vacío. La configuración se completa con los datos
+ * reales de SOTEC (`configEmpresa`: NIT real, sin banco de ejemplo).
  */
-function desdeEspacio(e: Espacio, ses: Sesion): Estado {
+function normalizar(estado: Record<string, unknown>, ses: Sesion): Estado {
   const base = inicialEmpresa();
-  const g = e.estado as Partial<Estado>;
-  const usuarios = g.usuarios ?? [];
-  const yo = usuarios.find((u) => u.id === ses.usuario.id);
+  const g = estado as Partial<Estado>;
   return {
     ...base,
     ...g,
@@ -179,13 +181,23 @@ function desdeEspacio(e: Espacio, ses: Sesion): Estado {
     config: configEmpresa(g.config),
     // Los consecutivos solo avanzan: si faltan o quedaron atrás, se reconstruyen desde lo ya emitido (no se reutilizan números)
     consecutivos: maximos(g.consecutivos ?? {}, contadoresDe(g.documentos ?? [], g.cuentas ?? [], g.proyectos ?? [])),
-    usuarios: yo ? usuarios.map((u) => (u.id === yo.id ? { ...u, rol: ses.usuario.rol, email: ses.usuario.email, activo: true } : u)) : [ses.usuario, ...usuarios],
-    usuarioId: ses.usuario.id,
+    usuarioId: null,
   };
 }
 
-/** Lo que se comparte: todo menos el usuario de esta sesión. También sirve para saber si hay cambios sin guardar. */
-const compartido = (st: Estado) => JSON.stringify({ ...st, usuarioId: null });
+/** El estado con la sesión: el rol y el correo de Supabase mandan sobre lo guardado; en el primer ingreso el usuario se agrega. */
+function conSesion(st: Estado, ses: Sesion): Estado {
+  const yo = st.usuarios.find((u) => u.id === ses.usuario.id);
+  const usuarios = yo
+    ? yo.rol === ses.usuario.rol && yo.email === ses.usuario.email && yo.activo
+      ? st.usuarios
+      : st.usuarios.map((u) => (u.id === yo.id ? { ...u, rol: ses.usuario.rol, email: ses.usuario.email, activo: true } : u))
+    : [...st.usuarios, ses.usuario];
+  return { ...st, usuarios, usuarioId: ses.usuario.id };
+}
+
+/** Lo que se comparte: todo menos el usuario de esta sesión. */
+const compartible = (st: Estado) => ({ ...st, usuarioId: null }) as unknown as EstadoCompartido;
 /** Perfil de la demo elegido estando en modo empresa: se aplica al montar la demo (sessionStorage). */
 const KEY_ENTRAR_DEMO = "fd-entrar-demo";
 /** Marca que se acaba de iniciar sesión: /acceso lleva al aplicativo cuando el espacio termina de cargar. */
@@ -236,8 +248,12 @@ interface Api extends Estado, ApiEquipos {
   entrarComo: (rol: Rol, usuarioId?: string) => void;
   /** Solo para la demo: el usuario cliente actual pasa a ver el portal de otra empresa. */
   verPortalDe: (clienteId: string) => void;
-  /** Cierra la sesión (en modo empresa también la de Supabase); los datos quedan. */
-  salir: () => void;
+  /**
+   * Cierra la sesión. En la demo los datos quedan; en modo empresa también cierra la de Supabase y
+   * borra de este equipo los datos de la empresa (pide confirmar si hay cambios sin sincronizar).
+   * Devuelve false si el usuario decidió no salir.
+   */
+  salir: () => boolean;
   // Documentos y su flujo: borrador → en revisión → aprobado → cerrado (o rechazado)
   /**
    * Crea (con el consecutivo definitivo) o actualiza el contenido de un documento propio en borrador, rechazado o en revisión sin revisar (sigue en revisión y queda «Corrigió mientras estaba en revisión»).
@@ -365,11 +381,11 @@ function DatosProvider({ children, modo, cambiarModo }: { children: React.ReactN
   const [errorGuardado, setErrorGuardado] = useState<string | null>(null);
   const [organizacion, setOrganizacion] = useState<string | null>(null);
   const [sincronizacion, setSincronizacion] = useState<Sincronizacion>("guardado");
-  // Modo empresa: organización, versión leída y último estado compartido que quedó guardado
-  // (`ultimo` null = hay algo pendiente de guardar; `guardando` evita dos guardados a la vez)
+  // Modo empresa: organización, versión leída y último estado CONFIRMADO por el servidor
+  // (`base`: lo local se compara con él para armar el parche; `guardando` evita dos guardados a la vez)
   const orgId = useRef<string | null>(null);
   const version = useRef(0);
-  const ultimo = useRef<string | null>(null);
+  const base = useRef<EstadoCompartido | null>(null);
   const guardando = useRef(false);
   const sesion = useRef<Sesion | null>(null);
   // Sin conexión: `pendiente` = hay cambios que solo están en este equipo; `sinVerificar` = se
@@ -378,20 +394,52 @@ function DatosProvider({ children, modo, cambiarModo }: { children: React.ReactN
   const sinVerificar = useRef(false);
 
   /**
-   * Adopta el espacio de la empresa (al cargar, al detectar cambios de otro equipo o tras un
-   * conflicto) y deja la copia local al día. `conCambios`: el estado trae cambios hechos sin
-   * conexión que aún no están en el servidor (se envían con el guardado normal).
+   * Adopta el espacio CONFIRMADO de la empresa (al cargar o al detectar cambios de otro equipo
+   * sin nada local pendiente) y deja la copia local al día. `cambios`: parche hecho sin conexión
+   * sobre esa misma copia que aún no llega al servidor (se envía con el guardado normal).
    */
-  const adoptar = useCallback((e: Espacio, ses: Sesion, conCambios = false) => {
-    const st = desdeEspacio(e, ses);
+  const adoptar = useCallback((e: Espacio, ses: Sesion, cambios?: Cambios) => {
+    const confirmado = normalizar(e.estado, ses);
     version.current = e.version;
-    // Si el espacio ya trae a este usuario no hay nada que guardar; si no (primer ingreso), se guarda con él
-    const conocido = ((e.estado as Partial<Estado>).usuarios ?? []).some((u) => u.id === ses.usuario.id);
-    ultimo.current = conocido && !conCambios ? compartido(st) : null;
+    base.current = compartible(confirmado);
+    const conCambios = Boolean(cambios && !vacio(cambios));
     pendiente.current = conCambios;
-    if (!conCambios) guardarEspacioLocal({ organizacionId: ses.organizacionId, usuarioId: ses.usuario.id, version: e.version, pendiente: false }, compartido(st));
+    guardarEspacioLocal({ organizacionId: ses.organizacionId, usuarioId: ses.usuario.id, version: e.version, pendiente: conCambios, cambios: conCambios ? cambios : undefined }, JSON.stringify(base.current));
+    // En el primer ingreso `conSesion` agrega al usuario: queda como cambio y se guarda
+    const st = conSesion(conCambios ? normalizar(aplicarCambios(base.current, cambios!), ses) : confirmado, ses);
+    sRef.current = st;
     setS(st);
   }, []);
+
+  /**
+   * Otro equipo guardó y aquí hay cambios sin enviar: lo local se vuelve a aplicar encima de lo
+   * más reciente (`rebasar`). Si el mismo elemento cambió en los dos lados gana el servidor; lo
+   * local queda aparte (`fd-empresa-conflicto`) y se avisa. Lo demás se envía con el guardado normal.
+   */
+  const fusionar = useCallback((e: Espacio, ses: Sesion) => {
+    const anterior = base.current;
+    const cambios = anterior ? calcularCambios(anterior, compartible(sRef.current)) : {};
+    if (!anterior || vacio(cambios)) {
+      adoptar(e, ses);
+      return;
+    }
+    const confirmado = normalizar(e.estado, ses);
+    const r = rebasar(anterior, cambios, compartible(confirmado));
+    version.current = e.version;
+    base.current = compartible(confirmado);
+    pendiente.current = !vacio(r.cambios);
+    guardarEspacioLocal({ organizacionId: ses.organizacionId, usuarioId: ses.usuario.id, version: e.version, pendiente: pendiente.current, cambios: r.cambios }, JSON.stringify(base.current));
+    const fusionado = conSesion(normalizar(r.estado, ses), ses);
+    sRef.current = fusionado;
+    setS(fusionado);
+    if (r.conflictos.length) {
+      guardarConflicto(JSON.stringify({ fecha: new Date().toISOString(), conflictos: r.conflictos }));
+      const n = r.conflictos.length;
+      setErrorGuardado(
+        `Otra persona cambió al mismo tiempo ${n === 1 ? "un elemento que también editaste" : `${n} elementos que también editaste`}: quedó su versión y la tuya se guardó aparte en este equipo. Revisa ${n === 1 ? "ese cambio" : "esos cambios"}; lo demás se fusionó sin perder nada.`,
+      );
+    }
+  }, [adoptar]);
 
   // Modo empresa: sesión, espacio y sincronización con los demás equipos
   useEffect(() => {
@@ -418,19 +466,25 @@ function DatosProvider({ children, modo, cambiarModo }: { children: React.ReactN
       sesion.current = ses;
       orgId.current = ses.organizacionId;
       setOrganizacion(ses.organizacion);
+      // Copia de una versión anterior de la app: el estado guardado era lo local (sin parche aparte)
+      const legado = Boolean(copia?.pendiente && !copia.cambios);
       if (!e && copia) {
-        // Sin conexión: se trabaja con la copia de este equipo; lo pendiente se envía al volver la red
+        // Sin conexión: se trabaja con la copia de este equipo y su parche; se envía al volver la red
         sinVerificar.current = enLinea === SIN_CONEXION;
-        adoptar(copia, ses, copia.pendiente);
+        adoptar(copia, ses, legado ? undefined : copia.cambios);
         setSincronizacion("sin-conexion");
-      } else if (e && copia?.pendiente && copia.version === e.version) {
-        // Quedaron cambios sin conexión y nadie más guardó: se conservan y se envían ya
-        adoptar({ estado: copia.estado, version: e.version }, ses, true);
+      } else if (e && copia?.pendiente && !legado) {
+        // Quedaron cambios sin conexión: si nadie más guardó se aplican tal cual; si no, se rebasan
+        adoptar({ estado: copia.estado, version: copia.version }, ses, copia.cambios);
+        if (copia.version !== e.version) fusionar(e, ses);
+      } else if (e && legado && copia!.version === e.version) {
+        // Copia vieja con cambios y nadie más guardó: lo local se compara con lo del servidor
+        adoptar(e, ses);
+        setS(conSesion(normalizar(copia!.estado, ses), ses));
       } else if (e) {
         adoptar(e, ses);
-        // Quedaron cambios sin conexión pero otro equipo guardó entre tanto: gana lo más reciente (como un conflicto)
-        if (copia?.pendiente) {
-          guardarConflicto(JSON.stringify(copia.estado));
+        if (legado) {
+          guardarConflicto(JSON.stringify(copia!.estado));
           setErrorGuardado("Mientras trabajabas sin conexión otra persona guardó cambios y se cargaron los datos más recientes. Revisa tus últimos cambios y vuelve a hacerlos si no aparecen.");
         }
       }
@@ -439,44 +493,57 @@ function DatosProvider({ children, modo, cambiarModo }: { children: React.ReactN
     return () => {
       vivo = false;
     };
-  }, [modo, adoptar]);
+  }, [modo, adoptar, fusionar]);
 
-  // Modo empresa: guarda los cambios (agrupados 700 ms) si nadie más guardó antes.
-  // Primero deja la copia local (marcada como pendiente); luego envía la versión leída. Si
-  // otro equipo ganó («conflicto») se adopta lo remoto y el último cambio local se pierde
-  // (se avisa). Sin conexión el cambio queda en este equipo y se envía al volver la red
-  // (evento `online` y sondeo de abajo).
+  // Modo empresa: guarda los cambios (agrupados 700 ms) como parche sobre lo confirmado.
+  // Primero deja el parche en este equipo (pendiente); luego lo envía con la versión leída.
+  // Si otro equipo ganó («conflicto») se rebasa sobre lo más reciente y se vuelve a enviar
+  // (no se descarta lo local). Si la base rechaza algo (el rol no lo permite) se recarga lo
+  // del servidor y se avisa. Sin conexión el parche queda en este equipo y se envía al
+  // volver la red (evento `online` y sondeo de abajo).
   useEffect(() => {
-    if (modo !== "empresa" || !listo || !orgId.current || !s.usuarioId) return;
-    const json = compartido(s);
-    if (json === ultimo.current) return;
+    if (modo !== "empresa" || !listo || !orgId.current || !s.usuarioId || !base.current) return;
+    if (vacio(calcularCambios(base.current, compartible(s)))) return;
     setSincronizacion(navigator.onLine && !sinVerificar.current ? "guardando" : "sin-conexion");
     const t = setTimeout(async () => {
-      if (guardando.current || !orgId.current || !sesion.current) return;
+      if (guardando.current || !orgId.current || !sesion.current || !base.current) return;
       const ses = sesion.current;
+      const enviado = compartible(sRef.current);
+      const cambios = calcularCambios(base.current, enviado);
+      if (vacio(cambios)) return;
       pendiente.current = true;
-      const enEquipo = guardarEspacioLocal({ organizacionId: ses.organizacionId, usuarioId: ses.usuario.id, version: version.current, pendiente: true }, json);
+      const enEquipo = guardarEspacioLocal({ organizacionId: ses.organizacionId, usuarioId: ses.usuario.id, version: version.current, pendiente: true, cambios });
       if (!navigator.onLine || sinVerificar.current) {
         setSincronizacion("sin-conexion");
         setErrorGuardado(enEquipo ? null : "Sin conexión y sin espacio en este equipo para guardar los cambios (las fotos ocupan espacio). No cierres la app hasta recuperar la conexión.");
         return;
       }
       guardando.current = true;
-      const r = await guardarEspacio(orgId.current, JSON.parse(json), version.current);
+      const r = await guardarEspacio(orgId.current, cambios, version.current);
       guardando.current = false;
-      if (typeof r === "number") {
-        version.current = r;
-        ultimo.current = json;
+      if (typeof r === "object") {
+        version.current = r.version;
+        base.current = enviado;
         pendiente.current = false;
-        guardarEspacioLocal({ organizacionId: ses.organizacionId, usuarioId: ses.usuario.id, version: r, pendiente: false }, json);
+        if (r.rechazados.length) {
+          // El rol no permite parte de lo enviado: manda lo del servidor (lo hecho mientras se
+          // guardaba se conserva: se fusiona sobre lo que quedó en el servidor)
+          guardarConflicto(JSON.stringify({ fecha: new Date().toISOString(), rechazados: r.rechazados, cambios }));
+          const e = await leerEspacio(orgId.current);
+          if (e) fusionar(e, ses);
+          setSincronizacion("guardado");
+          setErrorGuardado("Algunos cambios no se guardaron porque tu perfil no tiene permiso para hacerlos; se cargaron los datos del servidor.");
+          return;
+        }
+        guardarEspacioLocal({ organizacionId: ses.organizacionId, usuarioId: ses.usuario.id, version: r.version, pendiente: false }, JSON.stringify(enviado));
         setSincronizacion("guardado");
         setErrorGuardado(null);
+        // Lo que se cambió mientras se guardaba sale en el siguiente guardado
+        if (!vacio(calcularCambios(enviado, compartible(sRef.current)))) setS((prev) => ({ ...prev }));
       } else if (r === "conflicto") {
-        guardarConflicto(json);
         const e = await leerEspacio(orgId.current);
-        if (e) adoptar(e, ses);
+        if (e) fusionar(e, ses);
         setSincronizacion("guardado");
-        setErrorGuardado("Otra persona guardó cambios al mismo tiempo y se cargaron los datos más recientes. Revisa tu último cambio y vuelve a hacerlo si no aparece.");
       } else {
         setSincronizacion("sin-conexion");
         // Sin red el aviso de la franja basta; si hay red, el servidor falló y se avisa aparte
@@ -484,7 +551,7 @@ function DatosProvider({ children, modo, cambiarModo }: { children: React.ReactN
       }
     }, 700);
     return () => clearTimeout(t);
-  }, [s, modo, listo, adoptar]);
+  }, [s, modo, listo, adoptar, fusionar]);
 
   // Modo empresa: trae lo que guardaron otros equipos (cada 15 s, al volver a la pestaña y al
   // volver la conexión); reintenta si quedó sin guardar
@@ -514,16 +581,13 @@ function DatosProvider({ children, modo, cambiarModo }: { children: React.ReactN
       }
       // Cambios de este equipo sin enviar: los marcados sin conexión y también uno recién hecho
       // que aún espera el guardado agrupado (700 ms), p. ej. un retiro o una firma
-      const sinGuardar = pendiente.current || compartido(sRef.current) !== ultimo.current;
+      const sinGuardar = pendiente.current || (base.current !== null && !vacio(calcularCambios(base.current, compartible(sRef.current))));
       if (v > version.current) {
         const e = await leerEspacio(orgId.current);
+        // Lo local no se descarta: se fusiona con lo más reciente
         if (e && sesion.current) {
-          // Gana lo más reciente del servidor (como un conflicto): lo local queda en el respaldo y se avisa
-          if (sinGuardar) {
-            guardarConflicto(compartido(sRef.current));
-            setErrorGuardado("Otra persona guardó cambios antes de que se enviaran los tuyos y se cargaron los datos más recientes. Revisa tus últimos cambios (retiros, firmas, aprobaciones) y vuelve a hacerlos si no aparecen.");
-          }
-          adoptar(e, sesion.current);
+          if (sinGuardar) fusionar(e, sesion.current);
+          else adoptar(e, sesion.current);
         }
       } else {
         // Sin cambios ajenos: si algo quedó sin guardar (sin conexión), se fuerza otro intento
@@ -543,7 +607,7 @@ function DatosProvider({ children, modo, cambiarModo }: { children: React.ReactN
       window.removeEventListener("online", revisar);
       window.removeEventListener("offline", alPerderRed);
     };
-  }, [modo, listo, adoptar]);
+  }, [modo, listo, adoptar, fusionar]);
 
   // Modo demo: carga lo guardado en el navegador y escucha a las demás pestañas
   useEffect(() => {
@@ -867,11 +931,20 @@ function DatosProvider({ children, modo, cambiarModo }: { children: React.ReactN
       },
       salir() {
         if (modo === "empresa") {
-          void cerrarSesion();
+          // Cambios que aún no llegan al servidor se perderían al borrar los datos del equipo
+          const sinEnviar = pendiente.current || (base.current !== null && !vacio(calcularCambios(base.current, compartible(sRef.current))));
+          if (sinEnviar && !window.confirm("Hay cambios que aún no se han sincronizado con el servidor. Si cierras sesión se borrarán de este equipo. ¿Cerrar sesión de todos modos?")) return false;
+          void cerrarSesion(s.usuarioId ?? undefined);
           sesion.current = null;
           orgId.current = null;
+          base.current = null;
+          pendiente.current = false;
+          // Nada de la empresa queda en memoria
+          setS(inicialEmpresa());
+          return true;
         }
         setS((prev) => ({ ...prev, usuarioId: null }));
+        return true;
       },
 
       // Vista previa del siguiente código; el definitivo se asigna al guardar (guardar)
@@ -1324,6 +1397,8 @@ function DatosProvider({ children, modo, cambiarModo }: { children: React.ReactN
       },
 
       crearEnlaceFirma(docId, correo) {
+        // Solo la demo: en el modo empresa /firmar no puede leer el espacio privado (fase 2: firmas en su tabla)
+        if (modo !== "demo") return "";
         const doc = s.documentos.find((x) => x.id === docId);
         if (!doc || doc.tipo !== "reporte" || doc.estado !== "aprobado" || doc.datos.firmaCliente) return "";
         const token = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join("");

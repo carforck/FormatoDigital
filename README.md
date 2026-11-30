@@ -99,7 +99,7 @@ aplica los permisos, revalida el estado más reciente y guarda.
          │                              │  Supabase Auth → miembros/perfiles → espacios
          ▼                              ▼
   localStorage                   public.espacios (un JSON por organización)
-  "sotec-demo-v10"                + respaldo local "fd-empresa-respaldo"
+  "sotec-demo-v12"                + respaldo local "fd-empresa-respaldo"
          └──────────────┬───────────────┘
                         ▼
           DemoProvider (useDemo)  →  pantallas de /app, generador, PDF
@@ -108,17 +108,18 @@ aplica los permisos, revalida el estado más reciente y guarda.
 | | Demo | Empresa |
 |---|---|---|
 | Entrada | `/acceso` → tarjeta de un rol, sin contraseña («Ver como» cambia de rol en vivo) | `/acceso` → usuario o correo y contraseña de Supabase Auth (`admin` = `admin@sotecse.com`) |
-| Datos | Ficticios (`src/nucleo/datos/seed.ts`, `src/modulos/equipos/seed.ts`) | Los reales de la organización; parte vacío |
-| Dónde viven | `localStorage` (`sotec-demo-v10`); se restablecen en Configuración | `public.espacios.estado` (jsonb) en Supabase |
+| Datos | Ficticios, empresa «ControlOne Demo» (`src/nucleo/datos/seed.ts`, `src/modulos/equipos/seed.ts`) | Los reales de la organización; parte vacío, sin NIT ni banco de ejemplo (la administración los completa en Configuración) |
+| Dónde viven | `localStorage` (`sotec-demo-v12`); se restablecen en Configuración | `public.espacios.estado` (jsonb) en Supabase, leído y guardado solo con las funciones de `0016` (filtrado y validado por rol); claves del acta aparte en `espacio_sensibles` |
 | Varias pestañas / equipos | Se sincronizan con el evento `storage` | Guardado agrupado (700 ms) con **versión optimista**; cada 15 s y al volver a la pestaña se buscan cambios de otros equipos |
-| Conflictos | — | Si otro guardó antes, la actualización no encuentra la versión y se recarga lo más reciente con un aviso |
+| Conflictos | — | Se guarda un **parche por elemento**; si otro guardó antes, lo local se fusiona sobre lo más reciente. Solo si el mismo elemento cambió en los dos lados gana el servidor y lo local queda aparte (`fd-empresa-conflicto`) con aviso |
 | Sin conexión | Funciona igual (todo es local) | Abre con la sesión y la última copia guardadas en el equipo; los cambios quedan pendientes y se sincronizan al volver la red (ver [PWA](#app-instalable-y-sin-conexión-pwa)) |
 | Rol del usuario | El perfil elegido | El de `miembros.rol` en Supabase (manda sobre lo guardado en el espacio) |
 
 El modo elegido se recuerda en `localStorage` (`fd-modo`). **Fase 1** del modo empresa: el estado
-completo de la app se guarda como un documento JSON por organización; los permisos por rol se
-aplican en la app y RLS limita `espacios` al equipo interno. La **fase 2** pasa cada módulo a sus
-tablas relacionales con RLS (ya existen en las migraciones) y retira `espacios`.
+de la app se guarda como un documento JSON por organización, pero nadie lo lee ni lo escribe
+directamente: `leer_espacio` lo entrega filtrado por rol y `guardar_espacio` aplica un parche
+validado por rol (`0016`); el historial (`0017`) permite a la administración restaurar. La **fase 2**
+pasa cada módulo a sus tablas relacionales con RLS (ya existen en las migraciones) y retira `espacios`.
 
 ---
 
@@ -367,6 +368,8 @@ cada tabla tiene `organizacion_id` y RLS.
 | `0011_comercial_solo_admin.sql` | Cotizaciones y cuentas de cobro solo para `admin` |
 | `0012_espacio_empresa.sql` | **`espacios`**: estado del modo empresa por organización (fase 1), RLS para el equipo interno y versión que solo avanza de a uno |
 | `0013_campo_tecnico.sql` | Trabajo de campo: firma del cliente en sitio por el autor (PNG ≤ 300 000; aprobar con ella cierra el reporte; retirar o rechazar la anula), retirar para corregir (en revisión → borrador), el técnico crea clientes sin duplicados (`clave_nombre`) y `completar_cliente` llena solo campos vacíos de clientes activos |
+| `0016_espacio_seguro.sql` | **Permisos del espacio en la base (C1):** sin acceso directo a `espacios`; `leer_espacio` filtra por rol (técnico: solo lo suyo; sin lo comercial, auditoría, enlaces ni banco para técnico y supervisor), `guardar_espacio` aplica un parche por elemento validado por rol con versión optimista; claves del acta en `espacio_sensibles` (RLS: autor, supervisor y admin) |
+| `0017_espacio_historial.sql` | **Historial del espacio (C2):** copia del estado anterior como máximo cada 10 min (últimas 60 por organización) en `espacios_historial` (solo admin); `restaurar_espacio(id)` y `respaldar_espacio(org)` solo admin |
 | `0014_corregir_en_revision.sql` | Corregir en revisión: el autor edita su documento en revisión sin retirarlo (contenido, proyecto y equipos; sigue en revisión, evento «Corrigió mientras estaba en revisión»; anula la firma del cliente en sitio); aprobado o cerrado ya no se modifica |
 
 Qué usa hoy la app (fase 1):
@@ -375,9 +378,14 @@ Qué usa hoy la app (fase 1):
   `@` se completa con `@sotecse.com`.
 - **`miembros` y `perfiles`**: organización, rol, cargo y nombre de quien inicia sesión. Solo entra
   quien tiene una membresía activa con rol interno.
-- **`espacios`**: lectura y guardado del estado con versión optimista. RLS (`espacios_ver`,
-  `espacios_guardar`) solo deja al equipo interno de la organización; el trigger
-  `espacios_al_guardar` exige que la versión suba de a uno y registra quién guardó.
+- **`espacios`** (desde `0016`): sin permisos de tabla; la app usa `leer_espacio` (estado filtrado
+  por rol, con las claves del acta solo para el autor, el supervisor y el admin), `version_espacio`
+  (sondeo) y `guardar_espacio` (parche por elemento validado por rol y versión optimista; devuelve
+  lo rechazado). El trigger `espacios_al_guardar` exige que la versión suba de a uno y registra
+  quién guardó; `trg_espacios_respaldar` (`0017`) deja la copia en `espacios_historial`.
+- **Restaurar** (solo admin, SQL Editor o RPC): `select id, version, motivo, creado from
+  espacios_historial order by id desc;` y luego `select restaurar_espacio(<id>);` (antes copia lo
+  actual, así que también se puede deshacer).
 - **`/api/usuarios`** (servidor, llave secreta): crea y administra las cuentas.
 
 Las demás tablas (documentos, firmas, proyectos, equipos, cuentas…) ya existen con sus reglas y
@@ -455,30 +463,31 @@ conexión. Todo está hecho a mano, sin librerías de PWA:
   usan la misma página guardada. Una ruta que no esté guardada muestra `/offline`.
 - **Demo:** funciona completa (sus datos ya viven en el navegador).
 - **Empresa:** después de **al menos un ingreso en línea** en ese equipo. Cada carga y guardado
-  exitoso deja en el equipo la sesión (`fd-empresa-sesion`) y la última copia del espacio (estado
-  en `fd-empresa-respaldo`; versión y si tiene cambios pendientes en `fd-empresa-copia`). Sin red
+  exitoso deja en el equipo la sesión (`fd-empresa-sesion`) y la última copia confirmada del
+  espacio (`fd-empresa-respaldo`; su versión y el parche pendiente en `fd-empresa-copia`). Sin red
   la app abre con esa copia, los cambios se guardan en el equipo y la franja superior dice
   **«Sin conexión · tus cambios se guardan en este equipo»**.
 - **Al volver la conexión** (evento `online`, el sondeo de 15 s o al volver a la pestaña) se
-  confirma la sesión con Supabase y se envían los cambios con la misma versión optimista de
-  siempre. Si mientras tanto otra persona guardó, gana lo más reciente del servidor: se cargan
-  esos datos con un aviso (como cualquier conflicto) y los cambios propios que perdieron quedan
-  aparte en `fd-empresa-conflicto` por si hay que rescatarlos a mano.
+  confirma la sesión con Supabase y se envía el parche con la misma versión optimista de
+  siempre. Si mientras tanto otra persona guardó, el parche se fusiona sobre lo más reciente; solo
+  los elementos que la otra persona también cambió quedan con su versión, con un aviso, y los
+  propios quedan aparte en `fd-empresa-conflicto` por si hay que rescatarlos a mano.
 
 Límites:
 
-- Sin conexión no se puede **iniciar sesión** por primera vez ni cambiar de usuario; **cerrar
-  sesión** borra la sesión guardada (sin red ya no se puede volver a entrar). La copia del espacio
-  se conserva y, si quedó algo pendiente, se envía cuando la misma persona vuelva a entrar.
+- Sin conexión no se puede **iniciar sesión** por primera vez ni cambiar de usuario. **Cerrar
+  sesión** borra del equipo todo lo de la empresa (sesión, copia del espacio, parche pendiente,
+  rescate de conflictos y borradores del generador de ese usuario; la demo no se toca); si hay
+  cambios sin sincronizar, pide confirmar antes.
 - La copia vive en `localStorage` (≈5 MB por sitio): con muchas fotos puede no caber; entonces se
   avisa que no hay espacio en el equipo y no conviene cerrar la app hasta recuperar la conexión.
 - Lo que depende del servidor no funciona sin red: `/api/usuarios` (usuarios con login), enviar
   por correo, y ver lo que otros guardaron después de la última sincronización.
 - Si la sesión de Supabase venció mientras no había red, al volver se pide iniciar sesión de nuevo;
   los cambios siguen en el equipo y se envían después del ingreso.
-- Conflictos: el estado es un solo documento por organización, así que el último en llegar
-  sin conexión pierde sus cambios frente a lo guardado entre tanto (fase 1; la fase 2 con tablas
-  por módulo lo resuelve por registro).
+- Conflictos: se fusiona por elemento (documento, cliente, proyecto…), no por campo: si dos
+  personas cambian el mismo documento, gana el servidor y lo local queda aparte (la fase 2 con
+  tablas por módulo lo resuelve por registro y campo).
 
 ### Qué guarda en caché el service worker
 

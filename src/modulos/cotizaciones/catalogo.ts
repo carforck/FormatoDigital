@@ -52,7 +52,7 @@ export interface EmpresaCotizacion {
   nit: string;
 }
 
-/** Valores por defecto de la empresa (los de Configuración tienen prioridad). */
+/** Valores por defecto de la empresa en el modo empresa (SOTEC; los de Configuración tienen prioridad). */
 export const EMPRESA_COTIZACION: EmpresaCotizacion = {
   nombre: "SOTEC",
   lema: "Tu acceso eficaz a la seguridad electrónica",
@@ -63,6 +63,20 @@ export const EMPRESA_COTIZACION: EmpresaCotizacion = {
   web: "www.sotecse.com",
   nit: "NIT 900.000.000-0",
 };
+
+/** Valores por defecto en la demo: empresa ficticia con la marca ControlOne (nunca los de una empresa real). */
+export const EMPRESA_COTIZACION_DEMO: EmpresaCotizacion = {
+  nombre: "ControlOne Demo",
+  lema: "Toda tu empresa, un solo control",
+  direccion: ["Cartagena de Indias, Bolívar", "Colombia"],
+  telefonos: "",
+  correo: "demo@controlone.example",
+  web: "controlone.example",
+  nit: "NIT 900.000.000-0",
+};
+
+/** Valores por defecto según el modo: SOTEC solo en el modo empresa. */
+export const empresaCotizacionPor = (modo: "demo" | "empresa" | undefined) => (modo === "empresa" ? EMPRESA_COTIZACION : EMPRESA_COTIZACION_DEMO);
 
 /** Unidades de medida (en plural, como en el formato: «32,00 Unidades»). */
 export const UNIDADES = ["Unidades", "Metros", "Puntos", "Servicios", "Visitas", "Horas", "Global"] as const;

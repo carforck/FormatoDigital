@@ -221,7 +221,7 @@ export function PlantillaEpp({ datos, codigoDoc, editar, firmar, resaltar, empre
         </div>
 
         <p className="mt-6 text-center text-[9.5px] font-bold print:mt-3">
-          Documento emitido por el Servicio de Calidad de la Compañía. El documento es propiedad de SOTEC. La compañía protegerá sus propios derechos en los
+          Documento emitido por el Servicio de Calidad de la Compañía. El documento es propiedad de {empresa?.nombre || "la compañía"}. La compañía protegerá sus propios derechos en los
           tribunales civiles y penales de acuerdo con la ley.
         </p>
         <PieContacto tipo="epp" empresa={empresa} className="text-[9.5px]" />

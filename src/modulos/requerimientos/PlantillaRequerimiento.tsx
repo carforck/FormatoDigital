@@ -15,7 +15,7 @@ import { SelectConOtro } from "@/components/ui/SelectConOtro";
 import { cn } from "@/lib/utils";
 import type { PropsPlantilla } from "@/modulos/contrato";
 import { cantidadTexto, fechaCorta } from "@/modulos/cotizaciones/calculos";
-import { CATALOGO_SERVICIOS, EMPRESA_COTIZACION, UNIDADES, type EmpresaCotizacion } from "@/modulos/cotizaciones/catalogo";
+import { CATALOGO_SERVICIOS, UNIDADES, empresaCotizacionPor, type EmpresaCotizacion } from "@/modulos/cotizaciones/catalogo";
 import { FranjaEncabezado, GRIS_FILA, PieFormato, VERDE, VERDE_ETIQUETA } from "@/modulos/cotizaciones/piezas";
 import { useDemoOpcional } from "@/nucleo/datos/DemoProvider";
 import { LISTA } from "@/nucleo/opciones";
@@ -28,7 +28,8 @@ type OpcCampo = { multiline?: boolean; type?: "text" | "date"; placeholder?: str
 
 /** Réplica del requerimiento en carta, con el estilo de la cotización. */
 export function PlantillaRequerimiento({ datos, codigoDoc, editar, firmar, resaltar, empresa: empresaProp }: PropsPlantilla<DatosRequerimiento>) {
-  const empresa: EmpresaCotizacion = { ...EMPRESA_COTIZACION, ...(empresaProp as Partial<EmpresaCotizacion> | undefined) };
+  const modo = useDemoOpcional()?.modo;
+  const empresa: EmpresaCotizacion = { ...empresaCotizacionPor(modo), ...(empresaProp as Partial<EmpresaCotizacion> | undefined) };
   const marca = (k: string) => resaltar !== undefined && resaltar === k && "rounded bg-[#3BA10E]/15 ring-2 ring-[#3BA10E]";
   const demo = useDemoOpcional();
   const catalogo = [...CATALOGO_SERVICIOS, ...(demo?.config.serviciosPropios ?? [])];

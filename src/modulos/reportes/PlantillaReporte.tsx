@@ -168,7 +168,7 @@ export function PlantillaReporte({ datos, codigoDoc, editar, firmar, resaltar, e
       </div>
 
       <PieFormato tipo="reporte" className="mt-6 text-center text-[9.5px] font-bold print:mt-3">
-        Documento emitido por el Servicio de Calidad de la Compañía. El documento es propiedad de SOTEC. La compañía protegerá
+        Documento emitido por el Servicio de Calidad de la Compañía. El documento es propiedad de {empresa?.nombre || "la compañía"}. La compañía protegerá
         sus propios derechos en los tribunales civiles y penales de acuerdo con la ley.
       </PieFormato>
       <PieContacto tipo="reporte" empresa={empresa} className="text-[9.5px]" />
@@ -298,7 +298,7 @@ function HojaFotos({
         <PieFortox />
       ) : hojaPropia === "sevin" ? null : (
         <PieFormato tipo="reporte" anexo className="mt-6 text-center text-[9.5px] font-bold print:mt-3">
-          Documento emitido por el Servicio de Calidad de la Compañía. El documento es propiedad de SOTEC.
+          Documento emitido por el Servicio de Calidad de la Compañía. El documento es propiedad de {empresa?.nombre || "la compañía"}.
         </PieFormato>
       )}
       {/* SOTEC: NIT y celular; FORTOX y SEVIN conservan su pie (en la demo, solo el crédito de la marca) */}

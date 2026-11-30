@@ -183,6 +183,9 @@ export interface ModuloDocumento<D> {
    * `quitar` los deja vacíos (búsqueda, resúmenes, cualquier texto derivado) y `ocultar` los
    * enmascara (●●●●): lo que ve o imprime un perfil sin permiso (`puedeVerSensibles`).
    * Por defecto: el formato no tiene datos sensibles.
+   * En el modo empresa la base los guarda aparte (`espacio_sensibles`, 0016) y solo los entrega a
+   * quien puede verlos: un formato NUEVO con datos sensibles debe sumarse también a
+   * `espacio_claves_de` / `espacio_sin_claves` / `espacio_con_claves` en una migración.
    */
   sensibles?: { quitar: (datos: D) => D; ocultar: (datos: D) => D };
 }

@@ -2,25 +2,31 @@
 
 /**
  * Modo empresa (fase 1): acceso con usuario y contraseña de Supabase Auth y
- * estado completo de la app por organización en `public.espacios`
- * (supabase/migrations/0012_espacio_empresa.sql), con concurrencia optimista
- * por versión. El modo demo sigue en localStorage. Quien orquesta la carga, el
- * guardado y la sincronización es `DemoProvider` (`./DemoProvider.tsx`).
+ * estado de la app por organización en `public.espacios`. Desde 0016
+ * (supabase/migrations/0016_espacio_seguro.sql) la tabla no se toca directamente:
+ *   - `leerEspacio` llama a `leer_espacio`, que devuelve el estado FILTRADO por rol
+ *     (sin lo comercial ni la auditoría para técnico y supervisor; el técnico solo ve
+ *     sus documentos; las claves del acta solo para quien puede verlas).
+ *   - `guardarEspacio` envía un PARCHE por elemento (`./cambios.ts`) a `guardar_espacio`,
+ *     que valida cada cambio según el rol y devuelve lo que rechazó.
+ * Quien orquesta la carga, el guardado y la sincronización es `DemoProvider`.
  *
- * Reglas del espacio: cada guardado envía la versión que leyó; la fila solo se
- * actualiza si nadie más guardó entre tanto (`version` sube de a uno, lo exige
- * también la base de datos). Si otro equipo ganó, se responde "conflicto" y el
- * proveedor recarga el estado remoto.
+ * Concurrencia optimista: cada guardado envía la versión que leyó; si otro equipo guardó
+ * antes, responde "conflicto" y el proveedor REBASA su parche sobre lo más reciente
+ * (`rebasar` de ./cambios.ts): no se descarta lo local; solo un elemento que cambió en los
+ * dos lados queda aparte (`fd-empresa-conflicto`) con aviso.
  *
  * Sin conexión (app instalable, ver README «App instalable y sin conexión»): tras cada
- * carga o guardado exitoso quedan en este equipo la sesión (`fd-empresa-sesion`) y la
- * última copia del espacio (el estado en `fd-empresa-respaldo`; su versión y si tiene
- * cambios pendientes en `fd-empresa-copia`). Si al abrir no hay red, el proveedor trabaja con esa copia y sincroniza
- * cuando vuelve la conexión, con la misma regla de versión optimista.
+ * carga o guardado exitoso quedan en este equipo la sesión (`fd-empresa-sesion`), la última
+ * copia confirmada del espacio (`fd-empresa-respaldo`) y, aparte, su versión y el parche
+ * pendiente (`fd-empresa-copia`). Si al abrir no hay red, se trabaja con esa copia más el
+ * parche y se sincroniza al volver la conexión. Al cerrar sesión todo esto se borra del
+ * equipo (`limpiarDatosEmpresa`); la demo no se toca.
  */
 
 import type { Rol, Usuario } from "@/nucleo/tipos";
 
+import type { Cambios } from "./cambios";
 import { supabase } from "./supabase";
 
 /** «demo»: datos ficticios en localStorage · «empresa»: espacio real en Supabase. */
@@ -56,6 +62,12 @@ export interface Sesion {
 export interface Espacio {
   estado: Record<string, unknown>;
   version: number;
+}
+
+/** Resultado de guardar: la versión nueva y lo que la base no aceptó para el rol (p. ej. «documentos:d-1»). */
+export interface Guardado {
+  version: number;
+  rechazados: string[];
 }
 
 /** No se pudo confirmar la sesión por falta de red (distinto de «no hay sesión»). */
@@ -130,62 +142,59 @@ export async function iniciarSesion(correo: string, clave: string): Promise<stri
   return null;
 }
 
-/**
- * Cierra la sesión de Supabase y olvida la sesión guardada (sin conexión ya no se puede
- * entrar). La copia local del espacio y el respaldo se conservan: si quedaron cambios sin
- * sincronizar, se envían cuando la misma persona vuelva a iniciar sesión.
- */
-export async function cerrarSesion() {
-  borrarLocal(KEY_SESION);
+/** Cierra la sesión de Supabase y borra de este equipo los datos de la empresa (`limpiarDatosEmpresa`). */
+export async function cerrarSesion(usuarioId?: string) {
+  limpiarDatosEmpresa(usuarioId);
   await supabase()?.auth.signOut();
 }
 
-/** Lee el espacio de la organización; null si no existe o no se pudo leer (RLS, red). */
+/** Lee el espacio de la organización (filtrado por rol en la base); null si no existe o no se pudo leer. */
 export async function leerEspacio(organizacionId: string): Promise<Espacio | null> {
-  const { data, error } = await supabase()!.from("espacios").select("estado, version").eq("organizacion_id", organizacionId).maybeSingle();
+  const { data, error } = await supabase()!.rpc("leer_espacio", { p_org: organizacionId });
   if (error || !data) return null;
-  return { estado: (data.estado ?? {}) as Record<string, unknown>, version: Number(data.version) };
+  const r = data as { estado?: Record<string, unknown>; version?: number };
+  return { estado: r.estado ?? {}, version: Number(r.version ?? 0) };
 }
 
 /** Solo la versión (consulta liviana para saber si otro equipo guardó). */
 export async function versionEspacio(organizacionId: string): Promise<number | null> {
-  const { data, error } = await supabase()!.from("espacios").select("version").eq("organizacion_id", organizacionId).maybeSingle();
-  return error || !data ? null : Number(data.version);
+  const { data, error } = await supabase()!.rpc("version_espacio", { p_org: organizacionId });
+  return error || data === null || data === undefined ? null : Number(data);
 }
 
-/** Guarda si nadie más guardó desde `version`. Devuelve la versión nueva, "conflicto" o "error". */
-export async function guardarEspacio(organizacionId: string, estado: unknown, version: number): Promise<number | "conflicto" | "error"> {
-  const { data, error } = await supabase()!
-    .from("espacios")
-    .update({ estado, version: version + 1 })
-    .eq("organizacion_id", organizacionId)
-    .eq("version", version)
-    .select("version");
-  if (error) return "error";
-  return data?.length ? Number(data[0].version) : "conflicto";
+/** Envía el parche si nadie más guardó desde `version`. Devuelve la versión nueva (y lo rechazado), "conflicto" o "error". */
+export async function guardarEspacio(organizacionId: string, cambios: Cambios, version: number): Promise<Guardado | "conflicto" | "error"> {
+  const { data, error } = await supabase()!.rpc("guardar_espacio", { p_org: organizacionId, p_version: version, p_cambios: cambios });
+  if (error || !data) return "error";
+  const r = data as { conflicto?: boolean; version?: number; rechazados?: string[] };
+  if (r.conflicto) return "conflicto";
+  return { version: Number(r.version), rechazados: Array.isArray(r.rechazados) ? r.rechazados : [] };
 }
 
 // ── Copia local para trabajar sin conexión ─────────────────────────────────────────
 
 /** Última sesión confirmada en línea (organización, usuario y rol). */
 const KEY_SESION = "fd-empresa-sesion";
-/** Estado (JSON) de la última copia del espacio en este equipo: el respaldo local de siempre. */
+/** Estado (JSON) de la última copia del espacio CONFIRMADA por el servidor en este equipo. */
 const KEY_RESPALDO = "fd-empresa-respaldo";
-/** Datos de esa copia (ver `CopiaLocal`); el estado en sí va en KEY_RESPALDO para no guardarlo dos veces. */
+/** Datos de esa copia (ver `CopiaLocal`), con el parche pendiente; el estado va en KEY_RESPALDO. */
 const KEY_COPIA = "fd-empresa-copia";
-/** Cambios propios que perdieron un conflicto de versión (solo el último), por si hay que rescatarlos a mano. */
+/** Cambios propios que chocaron con los de otra persona (solo el último), por si hay que rescatarlos a mano. */
 const KEY_CONFLICTO = "fd-empresa-conflicto";
 
 /**
- * Datos de la copia local del espacio. `version` es la versión del servidor sobre la que se
- * trabaja; `pendiente`, que el estado tiene cambios que aún no llegan al servidor. Va atada
- * a la organización y al usuario: otra persona que entre en el mismo equipo no la usa.
+ * Datos de la copia local del espacio. `version` es la versión del servidor de la copia
+ * confirmada; `cambios`, el parche que aún no llega al servidor (lo local = copia + parche).
+ * Va atada a la organización y al usuario: otra persona que entre en el mismo equipo no la usa.
  */
 interface CopiaLocal {
   organizacionId: string;
   usuarioId: string;
   version: number;
+  /** Hay cambios que aún no llegan al servidor. */
   pendiente: boolean;
+  /** Parche pendiente sobre la copia confirmada (versiones anteriores no lo tenían). */
+  cambios?: Cambios;
   /** Fecha (ISO) en que se guardó la copia. */
   fecha: string;
 }
@@ -222,29 +231,55 @@ export function sesionGuardada(): Sesion | null {
   }
 }
 
-/** Copia local del espacio de esa organización y usuario (con `pendiente`), si existe. */
-export function espacioLocal(organizacionId: string, usuarioId: string): (Espacio & { pendiente: boolean }) | null {
+/** Copia local del espacio de esa organización y usuario: lo confirmado, su versión y el parche pendiente. */
+export function espacioLocal(organizacionId: string, usuarioId: string): (Espacio & { pendiente: boolean; cambios?: Cambios }) | null {
   try {
     const c = JSON.parse(leerLocal(KEY_COPIA) ?? "null") as CopiaLocal | null;
     const estado = leerLocal(KEY_RESPALDO);
     if (!c || !estado || c.organizacionId !== organizacionId || c.usuarioId !== usuarioId) return null;
-    return { estado: JSON.parse(estado) as Record<string, unknown>, version: c.version, pendiente: c.pendiente };
+    return { estado: JSON.parse(estado) as Record<string, unknown>, version: c.version, pendiente: c.pendiente, cambios: c.cambios };
   } catch {
     return null;
   }
 }
 
 /**
- * Guarda la copia local del espacio (`estadoJson`: el estado compartido ya serializado) al
- * cargar, al guardar y al editar sin conexión. Devuelve false si el navegador no tiene espacio.
+ * Guarda la copia local: `estadoJson` (la copia confirmada ya serializada) solo cuando cambia
+ * lo confirmado; los datos y el parche pendiente, siempre. Devuelve false si no hay espacio.
  */
-export function guardarEspacioLocal(c: Omit<CopiaLocal, "fecha">, estadoJson: string): boolean {
+export function guardarEspacioLocal(c: Omit<CopiaLocal, "fecha">, estadoJson?: string): boolean {
   // Primero el estado y luego sus datos: si el estado no cabe, la copia anterior sigue coherente
-  if (!guardarLocal(KEY_RESPALDO, estadoJson)) return false;
+  if (estadoJson !== undefined && !guardarLocal(KEY_RESPALDO, estadoJson)) return false;
   return guardarLocal(KEY_COPIA, JSON.stringify({ ...c, fecha: new Date().toISOString() }));
 }
 
-/** Deja aparte los cambios propios que perdieron un conflicto de versión (rescate manual). */
-export function guardarConflicto(estadoJson: string) {
-  guardarLocal(KEY_CONFLICTO, estadoJson);
+/** Deja aparte los cambios propios que chocaron con los de otra persona (rescate manual). */
+export function guardarConflicto(json: string) {
+  guardarLocal(KEY_CONFLICTO, json);
+}
+
+/**
+ * Borra de este equipo todo lo de la empresa (al cerrar sesión): la sesión, la copia del
+ * espacio, el parche pendiente, el rescate de conflictos y los borradores del generador de
+ * ese usuario. Lo de la demo (sotec-demo-*, perfiles de prueba) y las preferencias
+ * (tema, barra lateral) se conservan.
+ */
+export function limpiarDatosEmpresa(usuarioId?: string) {
+  for (const k of [KEY_SESION, KEY_RESPALDO, KEY_COPIA, KEY_CONFLICTO]) borrarLocal(k);
+  const id = usuarioId ?? null;
+  try {
+    for (const k of Object.keys(localStorage)) {
+      if (id && k.startsWith("fd-generador-") && k.includes(`-${id}`)) localStorage.removeItem(k);
+    }
+  } catch {
+    /* ignorar */
+  }
+  try {
+    // Borradores para imprimir, ediciones y avisos de esta pestaña
+    for (const k of Object.keys(sessionStorage)) {
+      if (k.startsWith("fd-imprimir-") || k.startsWith("fd-edicion") || k.startsWith("fd-aviso") || k.startsWith("fd-generador-")) sessionStorage.removeItem(k);
+    }
+  } catch {
+    /* ignorar */
+  }
 }

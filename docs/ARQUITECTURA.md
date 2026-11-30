@@ -526,16 +526,22 @@ El proyecto de Supabase está **instalado y en línea** (ref.
 
 **Modo empresa (fase 1):** `/acceso` ofrece el login por correo al espacio real
 de la empresa o los perfiles de la demo. En modo empresa la app guarda su estado
-completo por organización en `public.espacios` (`0012_espacio_empresa.sql`) con
+por organización en `public.espacios` (`0012_espacio_empresa.sql`) con
 versión optimista (`src/nucleo/datos/empresa.ts`) y lo sincroniza entre equipos;
-la demo sigue en `localStorage`. Los permisos por rol se aplican en la app; la
-fase 2 pasa cada módulo a sus tablas con RLS y retira `espacios`.
+la demo sigue en `localStorage`. Desde `0016_espacio_seguro.sql` los permisos por
+rol también los aplica la base: nadie toca la tabla; `leer_espacio` devuelve el
+estado filtrado por rol (las claves del acta viven en `espacio_sensibles` con RLS
+por rol) y `guardar_espacio` aplica un parche por elemento validado por rol
+(`src/nucleo/datos/cambios.ts` lo calcula, lo aplica igual y lo fusiona si otro
+guardó antes). `0017_espacio_historial.sql` guarda copias y la administración
+restaura. La fase 2 pasa cada módulo a sus tablas con RLS y retira `espacios`.
 
 **Sin conexión (app instalable):** el service worker (`public/sw.js`) guarda las
 páginas de la app y el modo empresa deja en el equipo la sesión y la última copia
-del espacio; sin red se trabaja sobre esa copia y al volver la conexión se envía
-con la misma versión optimista (si otro guardó entre tanto, gana el servidor con
-aviso). El caché nunca toca `/api/*` ni Supabase. Detalle, límites y
+del espacio con el parche pendiente; sin red se trabaja sobre esa copia y al volver
+la conexión se envía con la misma versión optimista (si otro guardó entre tanto se
+fusiona por elemento; un elemento cambiado en los dos lados queda con la versión del
+servidor y aviso). Cerrar sesión borra del equipo los datos de la empresa. El caché nunca toca `/api/*` ni Supabase. Detalle, límites y
 actualizaciones: [`README.md`](../README.md#app-instalable-y-sin-conexión-pwa).
 
 La lista de migraciones (0001 … 0013) con su contenido está en el

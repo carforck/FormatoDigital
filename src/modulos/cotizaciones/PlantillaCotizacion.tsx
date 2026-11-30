@@ -20,7 +20,7 @@ import { cop, pesosEnLetras } from "@/nucleo/letras";
 import { LISTA } from "@/nucleo/opciones";
 
 import { cantidadTexto, diasEntre, fechaCorta, importeItem, totalesCotizacion } from "./calculos";
-import { CATALOGO_SERVICIOS, EMPRESA_COTIZACION, FORMATO_COTIZACION, TARIFAS_IVA, UNIDADES, itemDeCatalogo, itemVacio, type EmpresaCotizacion, type ServicioCatalogo } from "./catalogo";
+import { CATALOGO_SERVICIOS, FORMATO_COTIZACION, empresaCotizacionPor, TARIFAS_IVA, UNIDADES, itemDeCatalogo, itemVacio, type EmpresaCotizacion, type ServicioCatalogo } from "./catalogo";
 import { FranjaEncabezado, GRIS_FILA, PieFormato, VERDE, VERDE_ETIQUETA } from "./piezas";
 import type { DatosCotizacion, ItemCotizacion } from "./tipos";
 
@@ -38,7 +38,8 @@ type OpcCampo = { multiline?: boolean; type?: "text" | "date" | "email" | "tel";
  * ítems; con más, las filas, los totales y la aceptación no se parten.
  */
 export function PlantillaCotizacion({ datos, codigoDoc, editar, firmar, resaltar, empresa: empresaProp }: PropsPlantillaCotizacion) {
-  const empresa = { ...EMPRESA_COTIZACION, ...empresaProp };
+  const modo = useDemoOpcional()?.modo;
+  const empresa = { ...empresaCotizacionPor(modo), ...empresaProp };
   const { subtotal, tarifas, iva, total } = totalesCotizacion(datos);
   const conIva = tarifas.filter((t) => t.pct > 0);
   const exento = tarifas.find((t) => t.pct === 0 && t.base > 0);

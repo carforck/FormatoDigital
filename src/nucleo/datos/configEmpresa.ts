@@ -7,7 +7,7 @@
 import { nitSinPrefijo } from "@/nucleo/contacto";
 import type { Config } from "@/nucleo/tipos";
 
-import { CONFIG_SEED } from "./seed";
+import { CONFIG_SEED, EMPRESA_DEMO } from "./seed";
 
 /** NIT de SOTEC (confirmado por Magno el 2026-11-26). */
 export const NIT_SOTEC = "901.211.578-9";
@@ -17,6 +17,8 @@ export const CORREO_SOTEC = "info@sotecse.com";
 /** Configuración con que arranca el espacio de la empresa. */
 export const CONFIG_EMPRESA: Config = {
   ...CONFIG_SEED,
+  empresa: "SOTEC",
+  titularCuenta: "SOTEC",
   nit: NIT_SOTEC,
   correo: CORREO_SOTEC,
   banco: "",
@@ -35,6 +37,9 @@ const digitos = (v?: string | null) => (v ?? "").replace(/\D/g, "");
 export function configEmpresa(guardada?: Partial<Config>): Config {
   const c: Config = { ...CONFIG_EMPRESA, ...(guardada ?? {}) };
   if (!nitSinPrefijo(c.nit) || digitos(c.nit) === digitos(CONFIG_SEED.nit)) c.nit = NIT_SOTEC;
+  // El nombre ficticio de la demo («ControlOne Demo») nunca va en el espacio de SOTEC
+  if (!c.empresa?.trim() || c.empresa === EMPRESA_DEMO) c.empresa = CONFIG_EMPRESA.empresa;
+  if (c.titularCuenta === EMPRESA_DEMO) c.titularCuenta = CONFIG_EMPRESA.titularCuenta;
   if ((c.banco ?? "").trim() === CONFIG_SEED.banco) c.banco = "";
   if (digitos(c.numeroCuenta) === digitos(CONFIG_SEED.numeroCuenta)) c.numeroCuenta = "";
   return c;

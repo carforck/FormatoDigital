@@ -41,7 +41,7 @@ export const moduloEpp: ModuloDocumento<DatosEpp> = {
   clienteDe: (d) => d.obra,
   campoCliente: "obra",
   // «Cliente · sitio»: el cliente escrito a mano queda en el directorio al guardar; un área interna
-  // («Sede SOTEC», «Oficina»…) no es un cliente. Sin el sitio: tras « · » puede ir el nombre del proyecto.
+  // («Sede principal», «Oficina»…) no es un cliente. Sin el sitio: tras « · » puede ir el nombre del proyecto.
   datosCliente: (d) => ({ nombre: clienteDeObra(d.obra) }),
   visibleCliente: false,
   color: "var(--serie-e)",
@@ -64,7 +64,7 @@ export const moduloEpp: ModuloDocumento<DatosEpp> = {
   pasos: ({ datos, clientes, usuarioNombre, hoy, variante }) => {
     const laClay = variante === "laclay";
     const pasos: Paso[] = [
-    { id: "cliente", tipo: "texto", resaltar: "obra", pregunta: "¿Para qué área, proyecto u obra es la entrega?", sugerencias: ["Sede SOTEC", ...clientes.map((c) => c.nombre)] },
+    { id: "cliente", tipo: "texto", resaltar: "obra", pregunta: "¿Para qué área, proyecto u obra es la entrega?", sugerencias: ["Sede principal", ...clientes.map((c) => c.nombre)] },
     { id: "trabajador", tipo: "texto", resaltar: "trabajador", pregunta: "¿Quién recibe los elementos?", sugerencias: [datos.trabajador, usuarioNombre].filter((x, i, a) => x && a.indexOf(x) === i) },
     {
       id: "cedula",

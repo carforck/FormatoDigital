@@ -57,14 +57,14 @@ export default function Landing() {
       <ProgresoScroll />
       {/* Navegación */}
       <header className="sticky top-0 z-30 border-b border-white/10 bg-sotec/95 text-white backdrop-blur">
-        <div className="container flex h-14 items-center gap-6">
+        <div className="container flex h-14 items-center gap-3 sm:gap-6">
           <Link href="/" className="flex items-center gap-2 font-semibold">
             <span className="flex h-7 w-7 items-center justify-center rounded-md bg-sotec-green text-sotec">
               <Icono><FileCheck2 className="h-4 w-4" /></Icono>
             </span>
             <span>Control<span className="text-sotec-green">One</span></span>
           </Link>
-          <nav className="hidden gap-5 text-sm text-white/70 lg:flex">
+          <nav className="hidden gap-5 text-sm text-white/70 xl:flex">
             <a href="#formatos" className="hover:text-white">Caso SOTEC</a>
             <a href="#impacto" className="hover:text-white">Impacto</a>
             <a href="#funciones" className="hover:text-white">Funcionalidades</a>
@@ -78,15 +78,15 @@ export default function Landing() {
             {/* Acceso de la empresa (datos reales): lleva directo al formulario de /acceso */}
             <Link
               href="/acceso"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/30 px-3 py-1.5 text-sm font-semibold text-white hover:border-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white min-[400px]:px-4"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/30 px-3 py-1.5 text-sm font-semibold text-white hover:border-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-4"
             >
               <LogIn className="h-4 w-4" aria-hidden="true" />
-              <span className="min-[400px]:hidden">Entrar</span>
-              <span className="hidden min-[400px]:inline">Iniciar sesión</span>
+              <span className="sm:hidden">Entrar</span>
+              <span className="hidden sm:inline">Iniciar sesión</span>
             </Link>
-            <Link href="/acceso?modo=demo" className="icono-nudge inline-flex shrink-0 items-center gap-1.5 rounded-full bg-sotec-green px-4 py-1.5 text-sm font-semibold text-sotec hover:brightness-110">
-              <span className="min-[400px]:hidden">Demo</span>
-              <span className="hidden min-[400px]:inline">Probar la demo</span> <ArrowRight className="h-4 w-4" />
+            <Link href="/acceso?modo=demo" className="icono-nudge inline-flex shrink-0 items-center gap-1.5 rounded-full bg-sotec-green px-3 py-1.5 text-sm font-semibold text-sotec hover:brightness-110 sm:px-4">
+              <span className="sm:hidden">Demo</span>
+              <span className="hidden sm:inline">Probar la demo</span> <ArrowRight className="hidden h-4 w-4 min-[360px]:block" />
             </Link>
           </div>
         </div>

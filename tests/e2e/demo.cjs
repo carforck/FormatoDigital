@@ -4128,18 +4128,14 @@ async function exportar(b, errores) {
   await p.goto(`${BASE}/imprimir?mes=2026-10&cliente=c-tango&auto=0`, { waitUntil: "networkidle0" });
   await sleep(600);
   ok((await p.evaluate(() => document.body.innerText)).includes("No hay documentos de ese mes"), "cliente: no imprime los de otro cliente");
-/**
- * Calendario de actividades (pedido de Magno): la coordinadora asigna una actividad a un técnico
- * (validación de horas), el técnico la ve en su inicio («Hoy / Mañana») y en la campana, abre el
- * aviso y cambia el estado (la coordinadora recibe el aviso); el técnico no ve las de otros ni
- * crea; el cliente no entra; la administración edita y elimina; teclado de la cuadrícula; ayuda de
- * iOS; recordatorio de las 8:00 dentro de la app; sin desbordes de 360 a 1920 px. Datos ficticios.
- */
+  await p.close();
+}
+
 async function calendario(b, errores) {
   console.log("\n— Calendario de actividades: asignar, ver, avisos y permisos");
   const p = await nuevaPagina(b, errores);
   await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
   await p.evaluate(() => localStorage.clear());
   await p.reload({ waitUntil: "networkidle0" });
   await clic(p, "Coordinador SST");

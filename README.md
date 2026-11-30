@@ -72,6 +72,10 @@ npm run dev                    # http://localhost:3100
 | `SUPABASE_SECRET_KEY` | Solo servidor: `/api/usuarios` (`src/servidor/supabase-admin.ts`) | **No** |
 | `NEXT_PUBLIC_SITE_URL` | Metadatos / Open Graph (`src/app/layout.tsx`); opcional, por defecto la URL de producción | Sí |
 | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF` | Solo `scripts/aplicar-migracion.py` | **No** |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Clave pública VAPID: el navegador se suscribe a Web Push y el servidor firma los avisos | Sí |
+| `VAPID_PRIVATE_KEY` | Solo servidor: firma de los avisos Web Push (`src/servidor/push.ts`) | **No** |
+| `VAPID_SUBJECT` | Contacto del remitente de los avisos (`mailto:…` o `https://…`) | Sí |
+| `CRON_SECRET` | Solo servidor: protege `/api/cron/avisos-actividades` (Vercel lo envía como `Authorization: Bearer`) | **No** |
 | `RESEND_API_KEY` | Reservada para el correo con Resend (aún no se usa) | **No** |
 
 Otros comandos útiles:
@@ -239,12 +243,15 @@ Convenciones:
 | `/app/documentos`, `/app/documentos/ver?id=` | Lista y detalle |
 | `/app/revision` | Revisión y aprobación |
 | `/app/proyectos`, `/ver?id=`, `/editar` | Proyectos |
+| `/app/calendario` | Calendario de actividades (`?vista=mes\|semana\|dia&fecha=&tecnico=&actividad=`) |
 | `/app/equipos`, `/ver?id=` | Equipos e historial |
 | `/app/cobros`, `/nueva`, `/ver?id=` | Cuentas de cobro |
 | `/app/clientes`, `/app/usuarios`, `/app/config`, `/app/auditoria`, `/app/mapa` | Administración |
 | `/firmar?t=<token>` | Firma remota del cliente (sin cuenta; en la demo, solo en el mismo navegador) |
 | `/imprimir?doc=` · `?cuenta=` · `?borrador=&tipo=` | Hojas para imprimir o guardar en PDF |
 | `/api/usuarios` | API del servidor (ver abajo) |
+| `/api/push/suscripcion` | Guarda (`POST`) o quita (`DELETE ?endpoint=`) la suscripción Web Push de este equipo (modo empresa, sesión de Supabase) |
+| `/api/cron/avisos-actividades` | Cron diario (13:00 UTC = 8:00 a. m. de Colombia) que envía los recordatorios de las actividades por Web Push |
 | `/offline` | Página sin conexión (la sirve el service worker cuando la ruta no está guardada) |
 | `/manifest.webmanifest`, `/sw.js` | Manifiesto y service worker de la app instalable |
 
@@ -268,6 +275,7 @@ módulo pregunta «¿es reporte o permiso?».
 | Cuentas de cobro | `src/modulos/cobros/` | CC | Ítems desde reportes aprobados, IVA y valor en letras; borrador → emitida → enviada → pagada / anulada |
 | Proyectos | `src/nucleo/proyectos.ts`, `/app/proyectos` | PRY | Reúne documentos, cotizaciones y cuentas de un cliente; presupuesto contra gastado |
 | Equipos | `src/modulos/equipos/` | — | Inventario cliente → sistema → equipo con historial de reportes |
+| Calendario de actividades | `src/modulos/actividades/`, `src/components/calendario/`, `/app/calendario` | — | La coordinación o la administración asignan actividades por día a un técnico; avisos el día anterior y el mismo día a las 8:00 (ver «Calendario de actividades») |
 | Órdenes de servicio | `src/modulos/ordenes/` | — | Tabla lista en la base; falta la interfaz |
 
 Flujo de los documentos: **borrador → en revisión → aprobado → cerrado** (rechazado vuelve al autor
@@ -339,6 +347,8 @@ Matriz en `src/nucleo/permisos.ts`; la base de datos aplica las mismas reglas co
 | Tomar en sitio la firma del cliente (su reporte, en revisión o aprobado) | ✔ | ✔ | ✔ | — |
 | Proyectos | Ve los activos y los suyos | ✔ | ✔ | Los de su empresa |
 | Equipos | ✔ (no elimina) | ✔ | ✔ | Los de su empresa (solo lectura) |
+| Calendario: ver (`agenda`) | Solo sus actividades; cambia su estado | Todo el equipo | Todo el equipo | — |
+| Calendario: asignar, editar, reasignar, cancelar y eliminar (`asignar_actividades`) | — | ✔ | ✔ | — |
 | Usuarios, configuración, auditoría, mapa | — | — | ✔ | — |
 | Firmar como cliente | — | — | — | ✔ |
 
@@ -371,6 +381,7 @@ cada tabla tiene `organizacion_id` y RLS.
 | `0016_espacio_seguro.sql` | **Permisos del espacio en la base (C1):** sin acceso directo a `espacios`; `leer_espacio` filtra por rol (técnico: solo lo suyo; sin lo comercial, auditoría, enlaces ni banco para técnico y supervisor), `guardar_espacio` aplica un parche por elemento validado por rol con versión optimista; claves del acta en `espacio_sensibles` (RLS: autor, supervisor y admin) |
 | `0017_espacio_historial.sql` | **Historial del espacio (C2):** copia del estado anterior como máximo cada 10 min (últimas 60 por organización) en `espacios_historial` (solo admin); `restaurar_espacio(id)` y `respaldar_espacio(org)` solo admin |
 | `0014_corregir_en_revision.sql` | Corregir en revisión: el autor edita su documento en revisión sin retirarlo (contenido, proyecto y equipos; sigue en revisión, evento «Corrigió mientras estaba en revisión»; anula la firma del cliente en sitio); aprobado o cerrado ya no se modifica |
+| `0019_actividades.sql` | **Calendario** (pendiente de aplicar): tabla `actividades` con RLS (coordinación y administración asignan; el técnico ve las suyas y solo cambia su estado, sin cancelar; se asigna a técnicos activos de la organización), `suscripciones_push` (cada quien las suyas) y `avisos_enviados` (idempotencia del cron, solo servidor) |
 
 Qué usa hoy la app (fase 1):
 
@@ -400,6 +411,58 @@ python3 scripts/aplicar-migracion.py supabase/migrations/00NN_x.sql   # 2. aplic
 bash scripts/armar-instalador.sh                                      # 3. regenera supabase/instalar.sql
 python3 scripts/generar-mapa-db.py                                    # 4. actualiza el «Mapa del sistema»
 ```
+
+---
+
+## Calendario de actividades
+
+Pedido de Magno: el coordinador (supervisor) o la administración asignan a un técnico actividades
+por día; el técnico las ve en su calendario y en el inicio, y se le avisa **el día anterior y el
+mismo día a las 8:00 a. m. (hora de Colombia, UTC−5)**.
+
+| Pieza | Archivo |
+|---|---|
+| Tipos, estados (pendiente, en curso, hecha, cancelada) | `src/modulos/actividades/tipos.ts` |
+| Fechas en hora de Colombia (sin depender de la zona del equipo ni del servidor) | `src/modulos/actividades/fechas.ts` |
+| Reglas: quién ve, asigna y cambia el estado; validación; avisos de cada cambio | `src/modulos/actividades/reglas.ts` |
+| Recordatorios (cuándo y a quién) y envío idempotente del cron | `src/modulos/actividades/avisos.ts` |
+| Semilla de la demo (relativa a hoy) | `src/modulos/actividades/seed.ts` |
+| Pantalla (mes, semana, día), diálogo y widget «Hoy / Mañana» | `src/components/calendario/` · `/app/calendario` · inicio (`/app`) |
+| Modo empresa: tabla `actividades` | `src/nucleo/datos/actividades-empresa.ts` (vía `DemoProvider`) |
+| Web Push: navegador · servidor · service worker | `src/components/pwa/push.ts` · `src/servidor/push.ts`, `/api/push/suscripcion` · `public/sw.js` (`push`, `notificationclick`) |
+| Cron | `/api/cron/avisos-actividades` + `vercel.json` (`0 13 * * *`) |
+
+- **Datos.** En la demo viven en el estado local (`sotec-demo-v11`, con semillas ficticias). En el
+  modo empresa viven en su propia tabla `public.actividades` (0019) y **no** en el blob de
+  `espacios`: el proveedor las lee con la sesión (RLS), las recarga cada 30 s y al volver a la
+  pestaña, aplica cada cambio primero en pantalla y, si la base lo rechaza, lo revierte y avisa.
+  Guardar necesita conexión. Los técnicos que se pueden elegir salen de `miembros` (también los
+  que aún no han entrado). `cliente_id` y `proyecto_id` son el id de la app (texto) porque clientes
+  y proyectos siguen en `espacios` (fase 1).
+- **Avisos dentro de la app (siempre).** Al asignar, reasignar, mover, cancelar o eliminar, el
+  técnico recibe un aviso en la campana; si el técnico cambia el estado, lo recibe quien la asignó.
+  Los recordatorios «Mañana: …» y «Hoy: …» los crea la app desde las 8:00 de Colombia cuando el
+  técnico la abre (un aviso por actividad, tipo y fecha; no se repiten).
+- **Web Push (celular o computador).** El técnico activa «Notificaciones en este equipo» en el
+  calendario (modo empresa). El cron diario envía los recordatorios del día siguiente y del mismo
+  día: reserva cada uno en `avisos_enviados` antes de enviarlo (otra ejecución no lo repite) y
+  borra las suscripciones vencidas. **iPhone/iPad:** solo con la app instalada en la pantalla de
+  inicio (iOS 16.4+); la pantalla lo explica. El service worker solo se registra en producción.
+- **Correo:** aún no. Punto de extensión: `otrosCanales` en el cron (`procesarRecordatorios`).
+
+**Activarlo en producción** (nada de esto está hecho todavía):
+
+1. Aplicar `supabase/migrations/0019_actividades.sql` (`npm run test:db` primero; luego
+   `python3 scripts/aplicar-migracion.py supabase/migrations/0019_actividades.sql`).
+2. Generar las claves VAPID una vez, fuera del repositorio: `npx web-push generate-vapid-keys`.
+3. En Vercel (Production): `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
+   (`mailto:…`), `CRON_SECRET` (aleatorio, 16+ caracteres) y que exista `SUPABASE_SECRET_KEY`.
+   Volver a desplegar (la clave pública va en el JavaScript del navegador).
+4. `vercel.json` ya trae el cron. Plan Hobby: se permite un cron diario, pero su precisión es por
+   hora (`0 13 * * *` corre entre 13:00 y 13:59 UTC = 8:00–8:59 a. m. de Colombia); en Pro es al
+   minuto. Los crons solo corren en el despliegue de producción y Vercel no los reintenta.
+5. Probar a mano: `curl -H "Authorization: Bearer $CRON_SECRET" https://controlone.sotecse.com/api/cron/avisos-actividades`
+   (responde el resumen; repetirlo no duplica).
 
 ---
 
@@ -567,14 +630,14 @@ para que abra sin conexión desde la instalación (si no, se guarda la primera v
 
 | Comando | Qué prueba |
 |---|---|
-| `npm run test:unit` | Valor en letras (`tests/unit/letras.test.ts`), cálculos de la cotización (`tests/unit/cotizacion.test.ts`), directorio de clientes desde los formatos (`tests/unit/clientes.test.ts`) y variantes de formato (`tests/unit/variantes.test.ts`) |
+| `npm run test:unit` | Calendario de actividades (`tests/unit/actividades.test.ts`: fechas de Colombia, permisos, avisos, recordatorios e idempotencia del cron), valor en letras (`tests/unit/letras.test.ts`), cálculos de la cotización (`tests/unit/cotizacion.test.ts`), directorio de clientes desde los formatos (`tests/unit/clientes.test.ts`) y variantes de formato (`tests/unit/variantes.test.ts`) |
 | `npm run test:e2e` | La demo completa en Chrome (`tests/e2e/demo.cjs`), contra `http://localhost:3100` |
-| `npm run test:db` | Migraciones, RLS y flujo en PostgreSQL desechable |
+| `npm run test:db` | Migraciones, RLS y flujo en PostgreSQL desechable (`supabase/tests/10_*.sql`, `20_actividades.sql`…) |
 
 Opciones de la e2e (variables de entorno):
 
 - `SOLO=<sección>`: una sola sección (`flujo`, `responsive`, `controles`, `magno`, `proyectos`,
-  `crud`, `equipos`, `navegacion`, `comercial`, `impresion`, `campo`, `variantes`, `listas`).
+  `crud`, `equipos`, `navegacion`, `comercial`, `impresion`, `campo`, `variantes`, `listas`, `calendario`).
 - `VARIANTES_CAPTURAS=<carpeta>`: con `SOLO=variantes`, guarda capturas (escritorio y 390 px).
 - `CAPTURAS_LISTAS=<carpeta>`: con `SOLO=listas` («＋ Agregar otro», 16 px en el celular y
   cliente pegado con su NIT), guarda capturas (escritorio y 390 px).

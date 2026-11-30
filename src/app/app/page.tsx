@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowRight, CalendarDays, CheckCircle2, Clock, FileSignature, FileText, FilterX, FolderKanban, Gauge, HardHat, Hourglass, PenLine, Receipt, RotateCcw, Timer, UserRound, Wallet } from "lucide-react";
 
+import { HoyManana } from "@/components/calendario/HoyManana";
 import { Contador } from "@/components/fx/Reveal";
 import { BarrasFiltro, BarrasMes, Dona, Kpi, Sparkline, Variacion } from "@/components/tablero/piezas";
 import { EstadoBadge, fechaCorta } from "@/components/ui/badges";
@@ -192,6 +193,9 @@ export default function Tablero() {
           </div>
         )}
       </div>
+
+      {/* Calendario: actividades de hoy y mañana (técnico: las suyas; coordinación y administración: el equipo) */}
+      {puede(u.rol, "agenda") && <HoyManana />}
 
       {/* Filtros: aplican a todo lo de abajo */}
       <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Filtros del tablero">

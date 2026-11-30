@@ -20,7 +20,7 @@ const path = require("path");
 const puppeteer = require("puppeteer-core");
 
 const BASE = (process.env.BASE || "http://localhost:3100").replace(/\/$/, "");
-const SOLO = process.env.SOLO; // "flujo" | "responsive" | "controles" | "magno" | "proyectos" | "crud" | "equipos" | "navegacion" | "comercial" | "impresion" | "campo" | "revision" | "variantes" | "listas" | "epp" | "paginacion" | "logos" | "asistente" | "requerimiento" | "relaciones" | "clientes" | "acta" | "exportar"
+const SOLO = process.env.SOLO; // "flujo" | "responsive" | "controles" | "magno" | "proyectos" | "crud" | "equipos" | "navegacion" | "comercial" | "impresion" | "campo" | "revision" | "variantes" | "listas" | "epp" | "paginacion" | "logos" | "asistente" | "requerimiento" | "relaciones" | "clientes" | "acta" | "exportar" | "calendario"
 const CLAVE = "sotec-demo-v12";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -4128,6 +4128,178 @@ async function exportar(b, errores) {
   await p.goto(`${BASE}/imprimir?mes=2026-10&cliente=c-tango&auto=0`, { waitUntil: "networkidle0" });
   await sleep(600);
   ok((await p.evaluate(() => document.body.innerText)).includes("No hay documentos de ese mes"), "cliente: no imprime los de otro cliente");
+/**
+ * Calendario de actividades (pedido de Magno): la coordinadora asigna una actividad a un técnico
+ * (validación de horas), el técnico la ve en su inicio («Hoy / Mañana») y en la campana, abre el
+ * aviso y cambia el estado (la coordinadora recibe el aviso); el técnico no ve las de otros ni
+ * crea; el cliente no entra; la administración edita y elimina; teclado de la cuadrícula; ayuda de
+ * iOS; recordatorio de las 8:00 dentro de la app; sin desbordes de 360 a 1920 px. Datos ficticios.
+ */
+async function calendario(b, errores) {
+  console.log("\n— Calendario de actividades: asignar, ver, avisos y permisos");
+  const p = await nuevaPagina(b, errores);
+  await p.setViewport({ width: 1440, height: 900 });
+  await p.goto(`${BASE}/acceso`, { waitUntil: "networkidle0" });
+  await p.evaluate(() => localStorage.clear());
+  await p.reload({ waitUntil: "networkidle0" });
+  await clic(p, "Coordinador SST");
+  await p.waitForFunction(() => location.pathname.startsWith("/app"));
+  await sleep(600);
+  const estado = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), CLAVE);
+  const ir = async (r, ms = 700) => {
+    await p.goto(`${BASE}${r}`, { waitUntil: "networkidle0" });
+    await sleep(ms);
+  };
+  const texto = (sel) => p.evaluate((s) => document.querySelector(s)?.innerText ?? "", sel);
+  // Fechas de Colombia (UTC−5) calculadas aquí, como la app
+  const co = new Date(Date.now() - 5 * 3600e3);
+  const hoy = co.toISOString().slice(0, 10);
+  const mas = (f, n) => {
+    const d = new Date(`${f}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  const manana = mas(hoy, 1);
+  const fijar = (sel, v) =>
+    p.evaluate(
+      (s, val) => {
+        const el = document.querySelector(s);
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value").set.call(el, val);
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      },
+      sel,
+      v,
+    );
+
+  // 1. Inicio de la coordinadora: actividades del equipo de hoy y mañana
+  await ir("/app");
+  let w = await texto("[data-hoy-manana]");
+  ok(w.includes("Actividades del equipo") && w.includes("Mantenimiento preventivo CCTV hornos") && w.includes("Andrés Camacho"), "coordinadora: el widget muestra las actividades de hoy del equipo con el técnico");
+  ok((await texto('[data-hoy-manana] [data-columna="manana"]')).includes("Visita técnica detección de incendio"), "coordinadora: y las de mañana");
+
+  // 2. Calendario: cuadrícula del mes accesible por teclado
+  await ir("/app/calendario");
+  ok((await p.$$("[role=grid] [role=gridcell]")).length === 42, "vista de mes: cuadrícula de 6 × 7 días");
+  await p.focus(`[role=grid] button[data-fecha="${hoy}"]`);
+  await p.keyboard.press("ArrowRight");
+  await sleep(250);
+  ok((await p.evaluate(() => document.activeElement?.dataset.fecha)) === manana, "flecha derecha mueve el foco al día siguiente");
+  const tituloMes = await texto("[data-titulo-calendario]");
+  await p.keyboard.press("PageDown");
+  await sleep(250);
+  ok((await texto("[data-titulo-calendario]")) !== tituloMes && (await p.evaluate(() => document.activeElement?.dataset.fecha?.length === 10)), "AvPág pasa al mes siguiente con el foco en la cuadrícula");
+  await p.keyboard.press("PageUp");
+  await sleep(150);
+  await p.keyboard.press("ArrowLeft");
+  await sleep(250);
+  await p.keyboard.press("Enter");
+  await sleep(300);
+  ok((await p.evaluate(() => document.querySelector('[aria-label="Vista del calendario"] [aria-pressed="true"]')?.textContent)) === "Día" && (await texto("[data-titulo-calendario]")).includes(` ${Number(hoy.slice(8))} de `), "Enter abre la vista del día elegido");
+
+  // 3. Asignar: valida las horas y avisa al técnico
+  await clic(p, "Nueva actividad");
+  ok(!!(await p.$('[role=dialog] input[name="titulo"]')), "«Nueva actividad» abre el formulario");
+  await p.type('[role=dialog] input[name="titulo"]', "Revisión e2e de UPS");
+  await p.select('[role=dialog] select[name="tecnico"]', "u-tec1");
+  await fijar('[role=dialog] input[name="fecha"]', manana);
+  await fijar('[role=dialog] input[name="horaInicio"]', "09:00");
+  await fijar('[role=dialog] input[name="horaFin"]', "08:00");
+  await p.select('[role=dialog] select[name="cliente"]', "c-clay");
+  await sleep(150);
+  await p.select('[role=dialog] select[name="proyecto"]', "p-1");
+  await clic(p, "Asignar actividad", "[role=dialog] button[type=submit]");
+  ok((await texto("[role=dialog] [role=alert]")).includes("posterior"), "hora de fin antes del inicio: no guarda y lo explica");
+  await fijar('[role=dialog] input[name="horaFin"]', "11:00");
+  await clic(p, "Asignar actividad", "[role=dialog] button[type=submit]");
+  await sleep(300);
+  let st = await estado();
+  const nueva = st.actividades.find((a) => a.titulo === "Revisión e2e de UPS");
+  ok(!(await p.$("[role=dialog]")) && nueva && nueva.tecnicoId === "u-tec1" && nueva.fecha === manana && nueva.horaInicio === "09:00" && nueva.horaFin === "11:00" && nueva.clienteId === "c-clay" && nueva.proyectoId === "p-1" && nueva.creadoPor === "u-sup", "la coordinadora asigna la actividad (técnico, día, horas, cliente y proyecto)");
+  ok(st.notificaciones.some((n) => n.para === "u-tec1" && n.actividadId === nueva?.id && n.texto.includes("te asignó «Revisión e2e de UPS»")), "el técnico recibe el aviso de la asignación");
+  ok(!st.notificaciones.some((n) => n.actividadId === nueva?.id && n.para !== "u-tec1"), "el aviso es solo para el técnico asignado");
+  ok((await texto("main")).includes("Revisión e2e de UPS"), "la actividad aparece en el calendario (día de la actividad)");
+
+  // 4. El técnico: su inicio, su campana y su estado
+  await comoUsuario(p, "u-tec1");
+  await ir("/app");
+  w = await texto("[data-hoy-manana]");
+  ok(w.includes("Mis actividades") && (await texto('[data-hoy-manana] [data-columna="manana"]')).includes("Revisión e2e de UPS"), "técnico: «Mañana» muestra la actividad asignada");
+  ok(!w.includes("Revisión de lectoras torre B") && !w.includes("Capacitación interna SG-SST"), "técnico: no ve las actividades de otro técnico");
+  await clic(p, "Terminar", "[data-hoy-manana] button");
+  await sleep(300);
+  ok((await estado()).actividades.find((a) => a.id === "act-1")?.estado === "hecha", "técnico: «Terminar» en el widget marca la actividad como hecha");
+  // Recordatorio de las 8:00 de Colombia dentro de la app (depende de la hora en que corre la prueba)
+  const horaCo = co.getUTCHours();
+  const rec = (await estado()).notificaciones.filter((n) => n.id.startsWith("rec-") && n.para === "u-tec1");
+  ok(
+    horaCo >= 8 ? rec.some((n) => n.id === `rec-act-3:dia_anterior:${manana}` && n.texto.startsWith("Mañana: Visita técnica")) : rec.length === 0,
+    horaCo >= 8 ? "desde las 8:00 de Colombia: recordatorio «Mañana: …» en la campana" : "antes de las 8:00 de Colombia: aún sin recordatorios",
+  );
+  // La campana lleva a la actividad
+  await p.click('header button[aria-label="Notificaciones"]');
+  await sleep(300);
+  const enlace = await p.evaluate(() => [...document.querySelectorAll("header a")].find((a) => a.textContent.includes("te asignó «Revisión e2e de UPS»"))?.getAttribute("href"));
+  ok(!!enlace && enlace.includes("/app/calendario") && enlace.includes(`actividad=${nueva?.id}`), "técnico: el aviso de la campana enlaza a la actividad");
+  await ir(enlace || "/app/calendario", 900);
+  ok((await texto("[role=dialog]")).includes("Revisión e2e de UPS") && !(await p.$('[role=dialog] input[name="titulo"]')), "técnico: el aviso abre el detalle de la actividad (sin editarla)");
+  ok(!(await p.evaluate(() => [...document.querySelectorAll("[role=dialog] button")].some((x) => x.textContent.includes("Cancelada")))), "técnico: no puede cancelarla");
+  await clic(p, "En curso", "[role=dialog] button");
+  await sleep(300);
+  st = await estado();
+  ok(st.actividades.find((a) => a.id === nueva?.id)?.estado === "en_curso", "técnico: marca la suya «en curso»");
+  ok(st.notificaciones.some((n) => n.para === "u-sup" && n.texto.includes("marcó «Revisión e2e de UPS» como en curso")), "quien la asignó recibe el aviso del cambio de estado");
+  await ir(`/app/calendario?vista=dia&fecha=${hoy}`);
+  ok(!(await p.evaluate(() => document.body.innerText.includes("Nueva actividad"))), "técnico: no tiene «Nueva actividad»");
+  ok(!(await p.$('[data-actividad="act-2"]')) && !!(await p.$('[data-actividad="act-1"]')), "técnico: en el calendario solo ve las suyas");
+
+  // 5. El cliente no entra al calendario
+  await comoUsuario(p, "u-cli");
+  await ir("/app/calendario");
+  ok((await p.evaluate(() => document.body.innerText)).includes("Acceso restringido"), "cliente: «Acceso restringido» en el calendario");
+  ok(!(await p.evaluate(() => [...document.querySelectorAll("aside a")].some((a) => a.getAttribute("href") === "/app/calendario"))), "cliente: sin «Calendario» en el menú");
+
+  // 6. Administración: edita (cancela) y elimina
+  await comoUsuario(p, "u-adm");
+  await ir(`/app/calendario?vista=dia&fecha=${manana}`);
+  await p.click(`[data-actividad="${nueva?.id}"]`);
+  await sleep(300);
+  ok((await p.evaluate(() => document.querySelector('[role=dialog] input[name="titulo"]')?.value)) === "Revisión e2e de UPS", "administración: abre la actividad para editarla");
+  await p.select('[role=dialog] select[name="estado"]', "cancelada");
+  await clic(p, "Guardar cambios", "[role=dialog] button[type=submit]");
+  await sleep(300);
+  st = await estado();
+  ok(st.actividades.find((a) => a.id === nueva?.id)?.estado === "cancelada" && st.notificaciones.some((n) => n.para === "u-tec1" && n.texto.includes("canceló «Revisión e2e de UPS»")), "administración: la cancela y el técnico recibe el aviso");
+  await p.click(`[data-actividad="${nueva?.id}"]`);
+  await sleep(300);
+  await clic(p, "Eliminar", "[role=dialog] button");
+  await clic(p, "Sí, eliminar", "[role=dialog] button");
+  await sleep(300);
+  st = await estado();
+  ok(!st.actividades.some((a) => a.id === nueva?.id) && !(await p.$(`[data-actividad="${nueva?.id}"]`)), "administración: la elimina");
+  ok(st.auditoria.some((a) => a.accion === "Asignó actividad") && st.auditoria.some((a) => a.accion === "Eliminó actividad"), "asignar y eliminar quedan en la auditoría");
+
+  // 7. iPhone sin instalar: ayuda para instalar la app y recibir notificaciones
+  const ip = await nuevaPagina(b, errores);
+  await ip.setUserAgent("Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1");
+  await ip.setViewport({ width: 390, height: 844, isMobile: true });
+  await ip.goto(`${BASE}/app/calendario`, { waitUntil: "networkidle0" });
+  await sleep(700);
+  ok((await ip.evaluate(() => document.querySelector("[data-ayuda-ios]")?.innerText ?? "")).includes("Agregar a pantalla de inicio"), "iPhone: muestra cómo instalar la app para recibir las notificaciones");
+  await ip.close();
+
+  // 8. Sin desbordes de 360 a 1920 px en las tres vistas y el inicio (como la coordinadora)
+  await comoUsuario(p, "u-sup");
+  const problemas = [];
+  for (const ancho of [360, 390, 768, 1024, 1440, 1920]) {
+    await p.setViewport({ width: ancho, height: 900, isMobile: ancho < 768 });
+    for (const r of ["/app/calendario", "/app/calendario?vista=semana", "/app/calendario?vista=dia", "/app"]) {
+      await ir(r, 350);
+      const sw = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      if (sw > 0) problemas.push(`${ancho}px ${r} (+${sw}px)`);
+    }
+  }
+  ok(problemas.length === 0, problemas.length ? `desbordes: ${problemas.join(", ")}` : "calendario e inicio sin desbordes de 360 a 1920 px");
   await p.close();
 }
 
@@ -4160,6 +4332,7 @@ async function exportar(b, errores) {
     if (!SOLO || SOLO === "clientes") await clientes(b, errores);
     if (!SOLO || SOLO === "acta") await acta(b, errores);
     if (!SOLO || SOLO === "exportar") await exportar(b, errores);
+    if (!SOLO || SOLO === "calendario") await calendario(b, errores);
   } catch (e) {
     ok(false, `error: ${e.message}`);
   } finally {

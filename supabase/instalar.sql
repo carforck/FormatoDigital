@@ -3175,6 +3175,11 @@ begin
       est := jsonb_set(est, '{config}', (est -> 'config') - 'banco' - 'tipoCuenta' - 'numeroCuenta' - 'titularCuenta' - 'serviciosPropios');
     end if;
   end if;
+  -- Valor del servicio del cliente (0018): solo la administración y la supervisión lo ven
+  if v_rol = 'tecnico' and jsonb_typeof(est -> 'clientes') = 'array' then
+    est := jsonb_set(est, '{clientes}', coalesce((
+      select jsonb_agg(c - 'valorServicio' order by i) from jsonb_array_elements(est -> 'clientes') with ordinality as t(c, i)), '[]'::jsonb));
+  end if;
   return jsonb_build_object('estado', est, 'version', e.version, 'rol', v_rol);
 end $$;
 
@@ -3247,7 +3252,14 @@ begin
     end if;
     return null;
   elsif p_col = 'clientes' then
-    if p_rol = 'supervisor' or p_viejo is null then return p_nuevo; end if;
+    if p_rol = 'supervisor' then return p_nuevo; end if;
+    -- Técnico: el servicio que se le carga al cliente y su valor (0018) no son suyos. Un cliente
+    -- nuevo queda sin servicio; en uno existente se conserva lo guardado (él no ve el valor).
+    if p_viejo is null then
+      return (p_nuevo - 'valorServicio' - 'periodicidadServicio') || '{"servicio": "ninguno"}'::jsonb;
+    end if;
+    p_nuevo := (p_nuevo - 'servicio' - 'valorServicio' - 'periodicidadServicio')
+      || jsonb_strip_nulls(jsonb_build_object('servicio', p_viejo -> 'servicio', 'valorServicio', p_viejo -> 'valorServicio', 'periodicidadServicio', p_viejo -> 'periodicidadServicio'));
     -- Técnico: solo completa los campos vacíos de un cliente existente
     for k, v in select * from jsonb_each(p_viejo) loop
       if not public.espacio_vacio(v) and (p_nuevo -> k) is distinct from v then return null; end if;
@@ -3596,6 +3608,244 @@ revoke execute on function public.espacios_historial_max(), public.espacios_copi
   public.espacios_respaldar() from public, anon, authenticated;
 revoke execute on function public.respaldar_espacio(uuid, text), public.restaurar_espacio(bigint) from public, anon;
 grant execute on function public.respaldar_espacio(uuid, text), public.restaurar_espacio(bigint) to authenticated;
+
+-- ======================== supabase/migrations/0018_clientes_servicio.sql
+-- ============================================================================
+-- FormatoDigital — 0018 Clientes: servicio que se le carga y su valor (pedido de Magno, SOTEC)
+--
+--  «Al crear un cliente no sale qué servicio se le va a cargar»: cada cliente lleva su
+--  servicio (GPS vehicular, Internet, Asistencia técnica o Ningún servicio), el valor en
+--  pesos (COP, entero; obligatorio y mayor que 0 si hay servicio) y la periodicidad del
+--  cobro (mensual por defecto, anual o pago único). Los clientes que ya existían quedan
+--  con «ninguno».
+--
+--  Quién lo pone: quien gestiona clientes (admin y supervisor, política clientes_escribir
+--  de 0001). El técnico que registra un cliente desde un formato (0013) solo lo crea sin
+--  servicio ni valor; completar_cliente (0013) no toca estas columnas.
+--
+--  Numeración: 0016 y 0017 quedan para la rama seguridad-paso-1 (espacio seguro), aún sin
+--  unir; esta va después para que el orden no choque.
+--
+-- La aplicación (fase 1, `espacios`) aplica lo mismo en src/nucleo/tipos.ts
+-- (Cliente.servicio, valorServicio, periodicidadServicio) y src/nucleo/servicios.ts.
+-- ============================================================================
+
+alter table public.clientes
+  add column if not exists servicio text not null default 'ninguno',
+  add column if not exists valor_servicio numeric(14, 0),
+  add column if not exists periodicidad_servicio text not null default 'mensual';
+
+alter table public.clientes drop constraint if exists clientes_servicio_valido;
+alter table public.clientes
+  add constraint clientes_servicio_valido check (servicio in ('gps_vehicular', 'internet', 'asistencia_tecnica', 'ninguno'));
+
+alter table public.clientes drop constraint if exists clientes_periodicidad_servicio_valida;
+alter table public.clientes
+  add constraint clientes_periodicidad_servicio_valida check (periodicidad_servicio in ('mensual', 'anual', 'unico'));
+
+-- Con servicio, el valor es obligatorio y mayor que 0; sin servicio, no lleva valor
+alter table public.clientes drop constraint if exists clientes_valor_servicio_valido;
+alter table public.clientes
+  add constraint clientes_valor_servicio_valido check (
+    (servicio = 'ninguno' and valor_servicio is null)
+    or (servicio <> 'ninguno' and valor_servicio > 0 and valor_servicio <= 999999999999)
+  );
+
+comment on column public.clientes.servicio is
+  'Servicio que se le carga al cliente: gps_vehicular, internet, asistencia_tecnica o ninguno.';
+comment on column public.clientes.valor_servicio is
+  'Valor del servicio en pesos colombianos (entero). Obligatorio y > 0 si hay servicio; null sin servicio.';
+comment on column public.clientes.periodicidad_servicio is
+  'Cada cuánto se cobra el valor del servicio: mensual (por defecto), anual o unico.';
+
+-- El técnico registra clientes desde un formato SIN servicio ni valor (eso lo decide quien
+-- gestiona clientes). Misma política de 0013 con esa condición más.
+drop policy if exists clientes_registrar_tecnico on public.clientes;
+create policy clientes_registrar_tecnico on public.clientes for insert to authenticated
+  with check (public.tiene_rol(organizacion_id, array['tecnico']) and activo and servicio = 'ninguno' and valor_servicio is null);
+
+-- Para listar el directorio por servicio
+create index if not exists clientes_org_servicio_idx on public.clientes (organizacion_id, servicio);
+
+-- ======================== supabase/migrations/0019_actividades.sql
+-- ============================================================================
+-- FormatoDigital — 0019 Calendario de actividades y avisos (pedido de Magno, SOTEC)
+--
+--  El coordinador (supervisor) o la administración asignan a un técnico una actividad
+--  para un día (hora de inicio y fin opcionales, cliente y proyecto opcionales). El técnico
+--  ve solo las suyas y solo cambia su estado (pendiente, en curso, hecha; cancelar es de la
+--  coordinación). Se avisa al técnico el día anterior y el mismo día a las 8:00 a. m. de
+--  Colombia (13:00 UTC) con Web Push desde el cron /api/cron/avisos-actividades.
+--
+--  A diferencia del resto del modo empresa (fase 1, blob en `espacios`), las actividades
+--  viven en su propia tabla desde ya (src/nucleo/datos/actividades-empresa.ts). Como los
+--  clientes y proyectos del modo empresa todavía viven en `espacios`, cliente_id y
+--  proyecto_id son texto (el id de la app), sin llave foránea.
+--
+--  Tablas:
+--   - actividades: lo asignado, con RLS por rol.
+--   - suscripciones_push: suscripciones Web Push de cada usuario y equipo (las propias).
+--   - avisos_enviados: claves de los recordatorios ya enviados (idempotencia del cron);
+--     solo la llave secreta del servidor la toca.
+--
+-- La aplicación aplica lo mismo en src/modulos/actividades/reglas.ts.
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- Actividades
+-- ---------------------------------------------------------------------------
+create table if not exists public.actividades (
+  id uuid primary key default gen_random_uuid(),
+  organizacion_id uuid not null references public.organizaciones(id) on delete cascade,
+  tecnico_id uuid not null references auth.users(id) on delete cascade,
+  titulo text not null check (char_length(btrim(titulo)) between 1 and 120),
+  fecha date not null,
+  hora_inicio time,
+  hora_fin time,
+  cliente_id text,
+  proyecto_id text,
+  descripcion text not null default '' check (char_length(descripcion) <= 2000),
+  estado text not null default 'pendiente' check (estado in ('pendiente', 'en_curso', 'hecha', 'cancelada')),
+  creado_por uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint actividades_horas_chk check (
+    (hora_fin is null or hora_inicio is not null) and (hora_inicio is null or hora_fin is null or hora_fin > hora_inicio)
+  )
+);
+
+create index if not exists actividades_org_fecha_idx on public.actividades (organizacion_id, fecha);
+create index if not exists actividades_tecnico_fecha_idx on public.actividades (tecnico_id, fecha);
+-- El cron busca las abiertas de hoy y mañana en todas las organizaciones
+create index if not exists actividades_fecha_abiertas_idx on public.actividades (fecha) where estado in ('pendiente', 'en_curso');
+
+alter table public.actividades enable row level security;
+
+-- Coordinación y administración ven todo lo de su organización; el técnico, solo lo suyo
+drop policy if exists actividades_ver on public.actividades;
+create policy actividades_ver on public.actividades for select to authenticated
+  using (
+    public.tiene_rol(organizacion_id, array['admin', 'supervisor'])
+    or (public.tiene_rol(organizacion_id, array['tecnico']) and tecnico_id = auth.uid())
+  );
+
+drop policy if exists actividades_crear on public.actividades;
+create policy actividades_crear on public.actividades for insert to authenticated
+  with check (public.tiene_rol(organizacion_id, array['admin', 'supervisor']));
+
+-- Editan: quien asigna (todo) y el técnico (las suyas; el trigger limita qué cambia)
+drop policy if exists actividades_editar on public.actividades;
+create policy actividades_editar on public.actividades for update to authenticated
+  using (
+    public.tiene_rol(organizacion_id, array['admin', 'supervisor'])
+    or (public.tiene_rol(organizacion_id, array['tecnico']) and tecnico_id = auth.uid())
+  )
+  with check (
+    public.tiene_rol(organizacion_id, array['admin', 'supervisor'])
+    or (public.tiene_rol(organizacion_id, array['tecnico']) and tecnico_id = auth.uid())
+  );
+
+drop policy if exists actividades_eliminar on public.actividades;
+create policy actividades_eliminar on public.actividades for delete to authenticated
+  using (public.tiene_rol(organizacion_id, array['admin', 'supervisor']));
+
+-- Reglas que RLS no expresa: a quién se asigna, quién la creó, qué cambia el técnico.
+create or replace function public.actividades_reglas()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+begin
+  -- Llamadas con la llave secreta (cron, sin auth.uid()): sin restricciones de rol
+  if auth.uid() is null then
+    new.updated_at := now();
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    new.creado_por := auth.uid();
+    new.created_at := now();
+  else
+    new.organizacion_id := old.organizacion_id;
+    new.creado_por := old.creado_por;
+    new.created_at := old.created_at;
+    if not public.tiene_rol(old.organizacion_id, array['admin', 'supervisor']) then
+      -- El técnico solo cambia el estado de la suya, y no la cancela
+      if (new.titulo, new.tecnico_id, new.fecha, new.hora_inicio, new.hora_fin, new.cliente_id, new.proyecto_id, new.descripcion)
+         is distinct from (old.titulo, old.tecnico_id, old.fecha, old.hora_inicio, old.hora_fin, old.cliente_id, old.proyecto_id, old.descripcion) then
+        raise exception 'El técnico solo cambia el estado de su actividad' using errcode = '42501';
+      end if;
+      if new.estado = 'cancelada' and old.estado <> 'cancelada' then
+        raise exception 'Cancelar una actividad lo hace la coordinación' using errcode = '42501';
+      end if;
+    end if;
+  end if;
+  -- Se asigna a técnicos activos de la misma organización
+  if tg_op = 'INSERT' or new.tecnico_id is distinct from old.tecnico_id then
+    if not exists (
+      select 1 from public.miembros m
+      where m.organizacion_id = new.organizacion_id and m.usuario_id = new.tecnico_id and m.activo and m.rol = 'tecnico'
+    ) then
+      raise exception 'La actividad se asigna a un técnico activo de la organización' using errcode = '23514';
+    end if;
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+revoke execute on function public.actividades_reglas() from public, anon, authenticated;
+
+drop trigger if exists trg_actividades_reglas on public.actividades;
+create trigger trg_actividades_reglas before insert or update on public.actividades
+  for each row execute function public.actividades_reglas();
+
+grant select, insert, update, delete on public.actividades to authenticated;
+revoke all on public.actividades from anon;
+
+-- ---------------------------------------------------------------------------
+-- Suscripciones Web Push (una por navegador o app instalada)
+-- ---------------------------------------------------------------------------
+create table if not exists public.suscripciones_push (
+  id uuid primary key default gen_random_uuid(),
+  organizacion_id uuid not null references public.organizaciones(id) on delete cascade,
+  usuario_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  endpoint text not null unique check (endpoint ~ '^https://'),
+  p256dh text not null,
+  auth text not null,
+  agente text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists suscripciones_push_usuario_idx on public.suscripciones_push (usuario_id);
+
+alter table public.suscripciones_push enable row level security;
+
+-- Cada quien ve, crea y borra solo las suyas (personal interno de la organización)
+drop policy if exists suscripciones_ver on public.suscripciones_push;
+create policy suscripciones_ver on public.suscripciones_push for select to authenticated
+  using (usuario_id = auth.uid());
+drop policy if exists suscripciones_crear on public.suscripciones_push;
+create policy suscripciones_crear on public.suscripciones_push for insert to authenticated
+  with check (usuario_id = auth.uid() and public.tiene_rol(organizacion_id, array['admin', 'supervisor', 'tecnico']));
+drop policy if exists suscripciones_borrar on public.suscripciones_push;
+create policy suscripciones_borrar on public.suscripciones_push for delete to authenticated
+  using (usuario_id = auth.uid());
+
+grant select, insert, delete on public.suscripciones_push to authenticated;
+revoke all on public.suscripciones_push from anon;
+
+-- ---------------------------------------------------------------------------
+-- Recordatorios ya enviados (idempotencia del cron): sin políticas → solo el servidor
+-- ---------------------------------------------------------------------------
+create table if not exists public.avisos_enviados (
+  clave text primary key,
+  actividad_id uuid not null references public.actividades(id) on delete cascade,
+  tipo text not null check (tipo in ('dia_anterior', 'mismo_dia')),
+  fecha date not null,
+  enviado_at timestamptz not null default now()
+);
+
+alter table public.avisos_enviados enable row level security;
+revoke all on public.avisos_enviados from anon, authenticated;
 
 -- ======================== supabase/seed.sql
 -- ============================================================================

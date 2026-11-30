@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prueba las migraciones en un PostgreSQL 16 desechable (Podman o Docker):
-# aplica supabase/tests/00_supabase_stub.sql, las migraciones y las pruebas.
+# aplica supabase/tests/00_supabase_stub.sql, las migraciones y las pruebas
+# (supabase/tests/10_*.sql, 20_*.sql… en orden, en la misma base).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 RT=$(command -v podman || command -v docker)
@@ -22,5 +23,4 @@ echo "→ seed (dos veces: debe ser idempotente)"
 correr supabase/seed.sql
 correr supabase/seed.sql
 echo "→ pruebas"
-correr supabase/tests/10_rls_y_flujo.sql
-correr supabase/tests/20_espacio_seguro.sql
+for t in supabase/tests/[1-9]*.sql; do echo "→ $t"; correr "$t"; done

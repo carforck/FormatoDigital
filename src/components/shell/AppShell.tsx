@@ -12,6 +12,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
+  CalendarDays,
   Cctv,
   Building2,
   ChevronDown,
@@ -46,7 +47,7 @@ import {
 
 import { Avatar } from "@/components/ui/corporativo";
 import { useSeguirEdicion } from "@/components/ui/volver";
-import { asset, rutaCuenta, rutaDoc } from "@/nucleo/rutas";
+import { asset, rutaActividad, rutaCuenta, rutaDoc } from "@/nucleo/rutas";
 import { ETIQUETA_ROL } from "@/nucleo/catalogos";
 import { TIPOS_DOC, rutaNuevo } from "@/modulos/registro";
 import { puede, puedeCrearTipo, type Accion } from "@/nucleo/permisos";
@@ -88,6 +89,8 @@ const GRUPOS: { titulo: string; items: Item[] }[] = [
   {
     titulo: "Gestión",
     items: [
+      // Pedido de Magno: actividades asignadas por día (técnico: las suyas; coordinación y administración asignan)
+      { href: "/app/calendario", label: "Calendario", icon: CalendarDays, req: "agenda" },
       { href: "/app/proyectos", label: "Proyectos", icon: FolderKanban },
       { href: "/app/equipos", label: "Equipos", icon: Cctv },
       // Pedido de Magno: la entrega de EPP en Gestión (técnico, coordinador y administración; el cliente no)
@@ -115,6 +118,7 @@ const RUTAS: [string, Accion][] = [
   ["/app/proyectos/editar", "proyectos"],
   ["/app/cobros", "ver_cobros"],
   ["/app/revision", "revisar"],
+  ["/app/calendario", "agenda"],
   ["/app/clientes", "clientes"],
   ["/app/usuarios", "usuarios"],
   ["/app/config", "config"],
@@ -146,6 +150,7 @@ const TITULOS: [string, string][] = [
   ["/app/config", "Configuración"],
   ["/app/auditoria", "Auditoría"],
   ["/app/mapa", "Mapa del sistema"],
+  ["/app/calendario", "Calendario"],
   ["/app", "Tablero"],
 ];
 
@@ -546,7 +551,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {demo.misNotificaciones.slice(0, 12).map((n) => (
                     <Link
                       key={n.id}
-                      href={n.docId ? rutaDoc(n.docId) : n.cuentaId ? rutaCuenta(n.cuentaId) : "/app"}
+                      href={n.docId ? rutaDoc(n.docId) : n.cuentaId ? rutaCuenta(n.cuentaId) : n.actividadId ? rutaActividad(n.actividadId, demo.actividades.find((a) => a.id === n.actividadId)?.fecha) : "/app"}
                       onClick={() => setBell(false)}
                       className={cn("flex gap-2 rounded-lg px-2 py-2 text-sm hover:bg-slate-50", !n.leida && "bg-sotec-soft")}
                     >

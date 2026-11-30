@@ -27,3 +27,6 @@ export const rutaProyecto = (id: string) => `/app/proyectos/ver?id=${id}`;
 
 /** Ruta de la ficha de un equipo. */
 export const rutaEquipo = (id: string) => `/app/equipos/ver?id=${id}`;
+
+/** Una actividad en el calendario (abre su día y su detalle; sin fecha, el calendario la busca). */
+export const rutaActividad = (id: string, fecha?: string) => `/app/calendario?vista=dia${fecha ? `&fecha=${fecha}` : ""}&actividad=${encodeURIComponent(id)}`;

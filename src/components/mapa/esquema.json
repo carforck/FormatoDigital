@@ -15,7 +15,8 @@
     "0012_espacio_empresa.sql",
     "0013_campo_tecnico.sql",
     "0014_corregir_en_revision.sql",
-    "0015_clientes_tipo_persona.sql"
+    "0015_clientes_tipo_persona.sql",
+    "0016_actividades.sql"
   ],
   "tablas": [
     {
@@ -2342,6 +2343,286 @@
       "externa": false
     },
     {
+      "nombre": "actividades",
+      "esquema": "public",
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false,
+          "unico": false,
+          "fk": null,
+          "defecto": "gen_random_uuid()"
+        },
+        {
+          "nombre": "organizacion_id",
+          "tipo": "uuid",
+          "pk": false,
+          "nulo": false,
+          "unico": false,
+          "fk": {
+            "tabla": "organizaciones",
+            "columna": "id",
+            "alBorrar": "cascade"
+          }
+        },
+        {
+          "nombre": "tecnico_id",
+          "tipo": "uuid",
+          "pk": false,
+          "nulo": false,
+          "unico": false,
+          "fk": {
+            "tabla": "auth.users",
+            "columna": "id",
+            "alBorrar": "cascade"
+          }
+        },
+        {
+          "nombre": "titulo",
+          "tipo": "text",
+          "pk": false,
+          "nulo": false,
+          "unico": false,
+          "fk": null
+        },
+        {
+          "nombre": "fecha",
+          "tipo": "date",
+          "pk": false,
+          "nulo": false,
+          "unico": false,
+          "fk": null
+        },
+        {
+          "nombre": "hora_inicio",
+          "tipo": "time",
+          "pk": false,
+          "nulo": true,
+          "unico": false,
+          "fk": null
+        },
+        {
+          "nombre": "hora_fin",
+          "tipo": "time",
+          "pk": false,
+          "nulo": true,
+          "unico": false,
+          "fk": null
+        },
+        {
+          "nombre": "cliente_id",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true,
+          "unico": false,
+          "fk": null
+        },
+        {
+          "nombre": "proyecto_id",
+          "tipo": "text",
+          "pk": false,
+          "nulo": true,
+          "unico": false,
+          "fk": null
+        },
+        {
+          "nombre": "descripcion",
+          "tipo": "text",
+          "pk": false,
+          "nulo": false,
+          "unico": false,
+          "fk": null,
+          "defecto": "''"
+        },
+        {
+          "nombre": "estado",
+          "tipo": "text",
+          "pk": false,
+          "nulo": false,
+          "unico": false,
+          "fk": null,
+          "defecto": "'pendiente'"
+        },
+        {
+          "nombre": "creado_por",
+          "tipo": "uuid",
+          "pk": false,
+          "nulo": true,
+          "unico": false,
+          "fk": {
+            "tabla": "auth.users",
+            "columna": "id",
+            "alBorrar": "set null"
+          }
+        },
+        {
+          "nombre": "created_at",
+          "tipo": "timestamptz",
+          "pk": false,
+          "nulo": false,
+          "unico": false,
+          "fk": null,
+          "defecto": "now()"
+        },
+        {
+          "nombre": "updated_at",
+          "tipo": "timestamptz",
+          "pk": false,
+          "nulo": false,
+          "unico": false,
+          "fk": null,
+          "defecto": "now()"
+        }
+      ],
+      "migracion": "0016_actividades.sql",
+      "descripcion": "Actividades",
+      "rls": true,
+      "externa": false
+    },
+    {
+      "nombre": "suscripciones_push",
+      "esquema": "public",
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false,
+          "unico": false,
+          "fk": null,
+          "defecto": "gen_random_uuid()"
+        },
+        {
+          "nombre": "organizacion_id",
+          "tipo": "uuid",
+          "pk": false,
+          "nulo": false,
+          "unico": false,
+          "fk": {
+            "tabla": "organizaciones",
+            "columna": "id",
+            "alBorrar": "cascade"
+          }
+        },
+        {
+          "nombre": "usuario_id",
+          "tipo": "uuid",
+          "pk": false,
+          "nulo": false,
+          "unico": false,
+          "fk": {
+            "tabla": "auth.users",
+            "columna": "id",
+            "alBorrar": "cascade"
+          },
+          "defecto": "auth.uid()"
+        },
+        {
+          "nombre": "endpoint",
+          "tipo": "text",
+          "pk": false,
+          "nulo": false,
+          "unico": true,
+          "fk": null
+        },
+        {
+          "nombre": "p256dh",
+          "tipo": "text",
+          "pk": false,
+          "nulo": false,
+          "unico": false,
+          "fk": null
+        },
+        {
+          "nombre": "auth",
+          "tipo": "text",
+          "pk": false,
+          "nulo": false,
+          "unico": false,
+          "fk": null
+        },
+        {
+          "nombre": "agente",
+          "tipo": "text",
+          "pk": false,
+          "nulo": false,
+          "unico": false,
+          "fk": null,
+          "defecto": "''"
+        },
+        {
+          "nombre": "created_at",
+          "tipo": "timestamptz",
+          "pk": false,
+          "nulo": false,
+          "unico": false,
+          "fk": null,
+          "defecto": "now()"
+        }
+      ],
+      "migracion": "0016_actividades.sql",
+      "descripcion": "Suscripciones Web Push (una por navegador o app instalada)",
+      "rls": true,
+      "externa": false
+    },
+    {
+      "nombre": "avisos_enviados",
+      "esquema": "public",
+      "columnas": [
+        {
+          "nombre": "clave",
+          "tipo": "text",
+          "pk": true,
+          "nulo": false,
+          "unico": false,
+          "fk": null
+        },
+        {
+          "nombre": "actividad_id",
+          "tipo": "uuid",
+          "pk": false,
+          "nulo": false,
+          "unico": false,
+          "fk": {
+            "tabla": "actividades",
+            "columna": "id",
+            "alBorrar": "cascade"
+          }
+        },
+        {
+          "nombre": "tipo",
+          "tipo": "text",
+          "pk": false,
+          "nulo": false,
+          "unico": false,
+          "fk": null
+        },
+        {
+          "nombre": "fecha",
+          "tipo": "date",
+          "pk": false,
+          "nulo": false,
+          "unico": false,
+          "fk": null
+        },
+        {
+          "nombre": "enviado_at",
+          "tipo": "timestamptz",
+          "pk": false,
+          "nulo": false,
+          "unico": false,
+          "fk": null,
+          "defecto": "now()"
+        }
+      ],
+      "migracion": "0016_actividades.sql",
+      "descripcion": "Recordatorios ya enviados (idempotencia del cron): sin políticas → solo el servidor",
+      "rls": true,
+      "externa": false
+    },
+    {
       "nombre": "auth.users",
       "esquema": "auth",
       "columnas": [
@@ -2891,6 +3172,60 @@
       "columnaDestino": "id",
       "alBorrar": "set null",
       "nulo": true
+    },
+    {
+      "id": "actividades.organizacion_id->organizaciones.id",
+      "desde": "actividades",
+      "columna": "organizacion_id",
+      "hacia": "organizaciones",
+      "columnaDestino": "id",
+      "alBorrar": "cascade",
+      "nulo": false
+    },
+    {
+      "id": "actividades.tecnico_id->auth.users.id",
+      "desde": "actividades",
+      "columna": "tecnico_id",
+      "hacia": "auth.users",
+      "columnaDestino": "id",
+      "alBorrar": "cascade",
+      "nulo": false
+    },
+    {
+      "id": "actividades.creado_por->auth.users.id",
+      "desde": "actividades",
+      "columna": "creado_por",
+      "hacia": "auth.users",
+      "columnaDestino": "id",
+      "alBorrar": "set null",
+      "nulo": true
+    },
+    {
+      "id": "suscripciones_push.organizacion_id->organizaciones.id",
+      "desde": "suscripciones_push",
+      "columna": "organizacion_id",
+      "hacia": "organizaciones",
+      "columnaDestino": "id",
+      "alBorrar": "cascade",
+      "nulo": false
+    },
+    {
+      "id": "suscripciones_push.usuario_id->auth.users.id",
+      "desde": "suscripciones_push",
+      "columna": "usuario_id",
+      "hacia": "auth.users",
+      "columnaDestino": "id",
+      "alBorrar": "cascade",
+      "nulo": false
+    },
+    {
+      "id": "avisos_enviados.actividad_id->actividades.id",
+      "desde": "avisos_enviados",
+      "columna": "actividad_id",
+      "hacia": "actividades",
+      "columnaDestino": "id",
+      "alBorrar": "cascade",
+      "nulo": false
     }
   ]
 }

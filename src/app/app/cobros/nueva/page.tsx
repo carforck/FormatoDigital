@@ -9,17 +9,20 @@
 import { Suspense, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { FileText, Lock, Plus, Save, Stamp, Trash2 } from "lucide-react";
+import { Check, FileText, Lock, Plus, Save, Stamp, Trash2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Volver, salirAlDetalle, useOrigen } from "@/components/ui/volver";
 import { PageHeader } from "@/components/ui/corporativo";
 import { Input } from "@/components/ui/input";
+import { SelectConOtro } from "@/components/ui/SelectConOtro";
 import { Textarea } from "@/components/ui/textarea";
 import { PlantillaCuentaCobro } from "@/modulos/cobros/PlantillaCuentaCobro";
 import { totales, type CuentaCobro, type ItemCuentaCobro } from "@/modulos/cobros/tipos";
 import { ahora, hoy, useDemo } from "@/nucleo/datos/DemoProvider";
 import { cop } from "@/nucleo/letras";
+import { LISTA } from "@/nucleo/opciones";
+import { CATALOGO_SERVICIOS, UNIDADES, type ServicioCatalogo } from "@/modulos/cotizaciones/catalogo";
 import { rutaCuenta } from "@/nucleo/rutas";
 
 /**
@@ -87,6 +90,11 @@ function Nueva() {
   );
   const incluido = (docId: string) => cuenta.items.some((i) => i.documentoId === docId);
   const { total } = totales(cuenta);
+  // Catálogo de servicios y productos (el base + los que agregó la empresa); lo nuevo se crea aquí mismo
+  const catalogo = [...CATALOGO_SERVICIOS, ...(demo.config.serviciosPropios ?? [])];
+  const [nuevoServicio, setNuevoServicio] = useState(false);
+  const agregarDeCatalogo = (sv: ServicioCatalogo) =>
+    set({ items: [...cuenta.items, { id: `i-${Date.now()}`, descripcion: sv.descripcion, cantidad: 1, valorUnitario: sv.precioReferencia }] });
 
   /** Valida, guarda y opcionalmente emite (emitir exige ítems con descripción, cantidad y valor > 0). */
   function guardar(emitir: boolean) {
@@ -231,7 +239,37 @@ function Nueva() {
                 <Plus className="h-3.5 w-3.5" /> Ítem libre
               </Button>
             </div>
-            {cuenta.items.length === 0 && <p className="text-sm text-slate-500">Marca reportes arriba o agrega un ítem libre (materiales, visita…).</p>}
+            {nuevoServicio ? (
+              <NuevoServicio
+                onCancelar={() => setNuevoServicio(false)}
+                onGuardar={(m) => {
+                  // Queda en el catálogo de la empresa (sirve también para cotizaciones) y como ítem de esta cuenta
+                  agregarDeCatalogo(demo.agregarServicio(m));
+                  setNuevoServicio(false);
+                }}
+              />
+            ) : (
+              <select
+                value=""
+                aria-label="Agregar servicio o producto del catálogo"
+                data-catalogo-cobro
+                onChange={(e) => {
+                  if (e.target.value === "__nuevo__") return setNuevoServicio(true);
+                  const sv = catalogo.find((x) => x.clave === e.target.value);
+                  if (sv) agregarDeCatalogo(sv);
+                }}
+                className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-700"
+              >
+                <option value="">＋ Servicio o producto del catálogo…</option>
+                <option value="__nuevo__">＋ Nuevo servicio o producto (no está en la lista)…</option>
+                {catalogo.map((sv) => (
+                  <option key={sv.clave} value={sv.clave}>
+                    {sv.descripcion} · {cop(sv.precioReferencia)}
+                  </option>
+                ))}
+              </select>
+            )}
+            {cuenta.items.length === 0 && <p className="text-sm text-slate-500">Marca reportes arriba, elige del catálogo o agrega un ítem libre (materiales, visita…).</p>}
             {cuenta.items.map((i) => (
               <div key={i.id} className="space-y-1.5 rounded-lg bg-slate-50 p-2.5">
                 <div className="flex gap-2">
@@ -277,6 +315,37 @@ function Nueva() {
 }
 
 /** Suspense requerido por useSearchParams. */
+/** Alta rápida de un servicio o producto que aún no está en el catálogo. */
+function NuevoServicio({ onGuardar, onCancelar }: { onGuardar: (m: Pick<ServicioCatalogo, "descripcion" | "unidad" | "precioReferencia">) => void; onCancelar: () => void }) {
+  const [descripcion, setDescripcion] = useState("");
+  const [unidad, setUnidad] = useState<string>("Unidades");
+  const [precio, setPrecio] = useState("");
+  const valor = Number(precio.replace(/\D/g, ""));
+  const listo = descripcion.trim().length > 1 && valor > 0;
+  function guardar(e: React.FormEvent) {
+    e.preventDefault();
+    if (listo) onGuardar({ descripcion: descripcion.trim().replace(/\s+/g, " "), unidad, precioReferencia: valor });
+  }
+  return (
+    <form onSubmit={guardar} onKeyDown={(e) => e.key === "Escape" && onCancelar()} data-nuevo-servicio-cobro aria-label="Nuevo servicio o producto" className="space-y-2 rounded-lg border border-dashed border-sotec-greenDeep/50 bg-sotec-soft/50 p-2.5">
+      <p className="text-[11px] text-slate-600">Queda guardado en el catálogo de la empresa (también para cotizaciones) y se agrega a esta cuenta.</p>
+      <Input autoFocus value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder="Servicio o producto (p. ej. Cámara domo 4 MP)" aria-label="Descripción del servicio o producto" className="h-9 bg-white text-sm" />
+      <div className="grid grid-cols-2 gap-2">
+        <SelectConOtro clave={LISTA.unidad} base={UNIDADES} value={unidad} onChange={setUnidad} aria-label="Unidad" placeholderOtro="Unidad" className="h-9 min-w-0 rounded-md border border-slate-200 bg-white px-2 text-sm" />
+        <Input inputMode="numeric" value={precio} onChange={(e) => setPrecio(e.target.value)} placeholder="Precio sin IVA" aria-label="Precio de referencia sin IVA" className="h-9 bg-white text-sm" />
+      </div>
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" className="flex-1" disabled={!listo}>
+          <Check className="h-4 w-4" /> Crear y agregar
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onCancelar}>
+          <X className="h-4 w-4" /> Cancelar
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 export default function Page() {
   return (
     <Suspense>

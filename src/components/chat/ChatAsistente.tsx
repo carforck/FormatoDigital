@@ -159,6 +159,8 @@ export function ChatAsistente({ titulo, subtitulo, pasos, aplicar, onPaso, onFir
     }
   }
   const scroll = useRef<HTMLDivElement | null>(null);
+  const zona = useRef<HTMLDivElement | null>(null);
+  const formAgregar = useRef<HTMLFormElement | null>(null);
 
   const paso: Paso | undefined = pasos[i];
   const completo = i >= pasos.length;
@@ -167,7 +169,13 @@ export function ChatAsistente({ titulo, subtitulo, pasos, aplicar, onPaso, onFir
     scroll.current?.scrollTo({ top: scroll.current.scrollHeight, behavior: "smooth" });
   }, [hist.length]);
 
+  // Al abrir «Agregar…» / «Proyecto nuevo» se lleva el formulario a la vista (también en celular)
   useEffect(() => {
+    if (otroAbierto) formAgregar.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [otroAbierto]);
+
+  useEffect(() => {
+    zona.current?.scrollTo({ top: 0 });
     onPaso?.(paso ?? null);
     if (paso?.inicial) setMulti(paso.inicial());
     setOtroAbierto(false);
@@ -254,7 +262,7 @@ export function ChatAsistente({ titulo, subtitulo, pasos, aplicar, onPaso, onFir
 
   const bloqueAgregar = agregaAqui ? (
     otroAbierto ? (
-      <form onSubmit={agregarOtro} className="space-y-2 rounded-lg border border-dashed border-sotec-greenDeep/50 bg-sotec-soft/50 p-2.5">
+      <form ref={formAgregar} onSubmit={agregarOtro} data-form-agregar className="scroll-mb-24 space-y-2 rounded-lg border border-dashed border-sotec-greenDeep/50 bg-sotec-soft/50 p-2.5">
         <p className="text-[11px] text-slate-600">{paso?.ayudaAgregar ?? "Lo que agregues queda disponible en esta lista para todo el equipo."}</p>
         {paso?.agregar === "proyecto" ? (
           <>
@@ -338,7 +346,7 @@ export function ChatAsistente({ titulo, subtitulo, pasos, aplicar, onPaso, onFir
         <div className="h-1 bg-sotec-green transition-all" style={{ width: `${(Math.min(i, pasos.length) / pasos.length) * 100}%` }} />
       </div>
 
-      <div ref={scroll} className="scrollbar-thin flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
+      <div ref={scroll} className="scrollbar-thin min-h-[7rem] flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
         {hist.map((x) => (
           <Burbuja key={x.id} msg={x} />
         ))}
@@ -349,7 +357,8 @@ export function ChatAsistente({ titulo, subtitulo, pasos, aplicar, onPaso, onFir
         )}
       </div>
 
-      <div className="space-y-3 border-t border-slate-200 px-4 py-3">
+      {/* Zona de respuesta con su propio scroll: los formularios de «Agregar…» / «Proyecto nuevo» no quedan tapados */}
+      <div ref={zona} data-zona-respuesta className="scrollbar-thin max-h-[70%] min-h-0 shrink-0 space-y-3 overflow-y-auto overscroll-contain border-t border-slate-200 px-4 py-3">
         {paso && (i > 0 || verFirma) && (
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-1.5">

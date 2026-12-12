@@ -25,6 +25,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AlertTriangle, Cctv, CheckCircle2, ClipboardList, Eye, FilePlus2, FolderKanban, MessageSquare, Printer, Save, SendHorizonal } from "lucide-react";
 
+import { EditorAnexos } from "@/components/docs/EditorAnexos";
+import { admiteAnexos, anexosDe } from "@/nucleo/anexos";
 import { ChatAsistente, type ValorPaso } from "@/components/chat/ChatAsistente";
 import { ConClaves } from "@/components/docs/Claves";
 import { FirmaPad } from "@/components/docs/FirmaPad";
@@ -949,6 +951,13 @@ export function Generador({ tipo, existente, proyectoInicial, clienteInicial, eq
               </h2>
               {selector(false)}
             </section>
+          )}
+          {admiteAnexos(tipo) && (
+            <EditorAnexos
+              anexos={anexosDe(doc)}
+              guardados={new Set(anexosDe(demo.documentos.find((x) => x.id === doc.id) ?? { datos: {} }).map((x) => x.id))}
+              onCambiar={(anexos) => setDoc((d) => ({ ...d, datos: { ...d.datos, anexos } }) as Documento)}
+            />
           )}
           <p className="text-xs text-slate-500 print:hidden">Clic sobre cualquier campo del formato para editarlo. Los campos resaltados en verde son los que el asistente está preguntando.</p>
           <div className="overflow-x-auto rounded-lg bg-slate-100 p-2 sm:p-4">

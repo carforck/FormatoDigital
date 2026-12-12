@@ -10,11 +10,12 @@
  * (`doc.variante`, @/nucleo/variantes; sin ella, SOTEC). Params: ?desde= (regreso), ?ok=guardado|enviado.
  */
 import { Anexos } from "@/components/docs/Anexos";
-import { admiteAnexos } from "@/nucleo/anexos";
+import { EstadoZip, useZipDocumentos } from "@/components/docs/useZipDocumentos";
+import { admiteAnexos, anexosDe } from "@/nucleo/anexos";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { AlertTriangle, Cctv, Check, CheckCircle2, ClipboardList, Copy, FileSignature, FolderKanban, Info, Link2, Lock, PenLine, Printer, Receipt, Send, SendHorizonal, Signature, Trash2, Undo2, UserPlus, X } from "lucide-react";
+import { AlertTriangle, Cctv, Check, CheckCircle2, ClipboardList, Copy, Download, FileSignature, FolderKanban, Info, Link2, Loader2, Lock, PenLine, Printer, Receipt, Send, SendHorizonal, Signature, Trash2, Undo2, UserPlus, X } from "lucide-react";
 
 import { EnviarDocumento } from "@/components/docs/EnviarDocumento";
 import { Volver, marcarEdicion, useAvisoDeRegreso, useOrigen } from "@/components/ui/volver";
@@ -73,6 +74,8 @@ function Detalle() {
   const [envio, setEnvio] = useState<null | { enlace?: string }>(null);
   // Un solo duplicado aunque se haga doble clic (el botón sigue en pantalla hasta que cambia la ruta)
   const duplicando = useRef(false);
+  // «PDF con anexos»: se genera aquí (hojas del documento + anexos unidos)
+  const zip = useZipDocumentos();
 
   if (!doc || !puedeVerDoc(u, doc)) {
     return (
@@ -300,6 +303,11 @@ function Detalle() {
           <Button variant="outline" onClick={() => abrirImpresion(router, { doc: doc.id, titulo: tituloArchivo([doc.codigo, infoDoc(doc.tipo).formato.corto, clienteDoc(doc)]) })}>
             <Printer className="h-4 w-4" /> PDF
           </Button>
+          {anexosDe(doc).length > 0 && (
+            <Button onClick={() => void zip.pdfConAnexos(doc)} disabled={zip.generando} className="bg-sotec text-white hover:bg-black" data-pdf-anexos>
+              {zip.generando ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />} PDF con anexos ({anexosDe(doc).length})
+            </Button>
+          )}
           {editable && doc.estado === "borrador" && (
             <Button
               variant="ghost"
@@ -400,7 +408,9 @@ function Detalle() {
         </div>
       )}
 
+      {zip.fase.tipo === "error" && <EstadoZip fase={zip.fase} />}
       {admiteAnexos(doc.tipo) && <Anexos doc={doc} />}
+      {zip.escena}
 
       {atendidos.length > 0 && (
         <section aria-label="Equipos atendidos" className="print:hidden rounded-lg border border-slate-200 bg-white p-3">

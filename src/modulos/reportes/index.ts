@@ -7,7 +7,11 @@
  * queda cerrado de una vez. El cliente nuevo escrito aquí queda en el directorio.
  */
 
+import { createElement } from "react";
+
+import { PasoAnexos } from "@/components/docs/PasoAnexos";
 import type { ModuloDocumento } from "@/modulos/contrato";
+import type { Anexo } from "@/nucleo/anexos";
 
 import { TIPOS_REPORTE, reporteVacio } from "./catalogo";
 import { PlantillaReporte } from "./PlantillaReporte";
@@ -126,6 +130,15 @@ export const moduloReportes: ModuloDocumento<DatosReporte> = {
       pregunta: "¿Agregamos el registro fotográfico? Toma o sube fotos del antes y el después.",
       ayuda: "Salen en una hoja anexa del reporte con el mismo encabezado. En el formato puedes escribir la descripción de cada foto.",
     },
+    {
+      // Documentos anexos (pedido: anexar al crear; al descargar el PDF van unidos al final)
+      id: "anexos",
+      tipo: "componente",
+      opcional: true,
+      pregunta: "¿Anexamos algún documento? PDF, Word, Excel o imágenes.",
+      ayuda: "Al descargar el PDF, los PDF e imágenes anexos salen al final; Word y Excel van adjuntos dentro del PDF.",
+      render: (avanzar) => createElement(PasoAnexos, { actuales: datos.anexos ?? [], avanzar }),
+    },
     { id: "nombreTecnico", tipo: "texto", resaltar: "nombreTecnico", pregunta: "Nombre del técnico que firma", sugerencias: [usuarioNombre] },
     { id: "firmaTecnico", tipo: "firma", resaltar: "firmaTecnico", pregunta: "Firma del técnico. Puedes firmar con el dedo desde el celular." },
     {
@@ -149,6 +162,10 @@ export const moduloReportes: ModuloDocumento<DatosReporte> = {
         cambio: { nombreRecibe, cargoRecibe },
         mensaje: `Firma de ${nombreRecibe} recibida. Cuando se apruebe, el reporte queda cerrado sin pedirle otra firma al cliente.`,
       };
+    }
+    if (id === "anexos") {
+      const nuevos = valor as Anexo[];
+      return { cambio: nuevos.length ? { anexos: [...(datos.anexos ?? []), ...nuevos] } : {}, mensaje: nuevos.length ? `Anexé ${nuevos.length} documento(s). Al descargar el PDF salen al final.` : undefined };
     }
     if (id === "fotos") {
       const nuevas = valor as NonNullable<DatosReporte["fotos"]>;

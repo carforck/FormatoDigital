@@ -114,6 +114,7 @@ async function flujo(b, errores) {
   await clic(p, "Enviar", "form button");
   await clic(p, "Programar mantenimiento");
   await clic(p, "Continuar sin fotos");
+  await clic(p, "Continuar sin anexar");
   await clic(p, "Andrés Camacho Ruiz");
   await clic(p, "Firmar ahora");
   await firmar(p);
@@ -494,6 +495,7 @@ async function proyectos(b, errores) {
   await clic(p, "Enviar", "form button");
   await clic(p, "Programar mantenimiento");
   await clic(p, "Continuar sin fotos");
+  await clic(p, "Continuar sin anexar");
   await clic(p, "Andrés Camacho Ruiz");
   await clic(p, "Firmar ahora");
   await firmar(p);
@@ -555,6 +557,7 @@ async function proyectos(b, errores) {
   await clic(p, "Inmediato");
   await clic(p, "12 meses");
   await clic(p, "Omitir");
+  await clic(p, "Continuar sin anexar");
   await clic(p, "Ver resumen");
   await clic(p, "Aprobar y enviar al cliente");
   await p.waitForFunction(() => location.pathname.includes("/app/documentos/ver"), { timeout: 15000 });
@@ -779,6 +782,7 @@ async function equipos(b, errores) {
   await clic(p, "Enviar", "form button");
   await clic(p, "Programar mantenimiento");
   await clic(p, "Continuar sin fotos");
+  await clic(p, "Continuar sin anexar");
   await clic(p, "Andrés Camacho Ruiz");
   await clic(p, "Firmar ahora");
   await firmar(p);
@@ -1326,6 +1330,7 @@ async function campo(b, errores) {
     await clic(p, "Programar mantenimiento");
     if (alFotos) await alFotos();
     else await clic(p, "Continuar sin fotos");
+    await clic(p, "Continuar sin anexar");
     await clic(p, "Andrés Camacho Ruiz");
     await clic(p, "Firmar ahora");
     await firmar(p);
@@ -1962,6 +1967,7 @@ async function comercial(b, errores) {
   await clic(p, "Inmediato");
   await clic(p, "12 meses");
   await clic(p, "Omitir");
+  await clic(p, "Continuar sin anexar");
   await clic(p, "Ver resumen");
   ok(!(await p.evaluate(() => [...document.querySelectorAll("button")].some((x) => x.textContent.includes("Enviar a revisión")))), "la cotización no se «envía a revisión»");
   await clic(p, "Aprobar y enviar al cliente");
@@ -2916,6 +2922,7 @@ async function asistente(b, errores) {
   await clic(p, "Enviar", "form button");
   await clic(p, "Programar mantenimiento");
   await clic(p, "Continuar sin fotos");
+  await clic(p, "Continuar sin anexar");
   await clic(p, "Andrés Camacho Ruiz");
   await clic(p, "Firmar ahora");
   await firmar(p);

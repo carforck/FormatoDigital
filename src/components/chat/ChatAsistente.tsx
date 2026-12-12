@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import type { Anexo } from "@/nucleo/anexos";
 import { comprimirImagen, comprimirVarias } from "@/nucleo/imagenes";
 import type { Ejecutor, FotoReporte, ItemGasto } from "@/nucleo/tipos";
 import { TIPOS_GASTO } from "@/modulos/gastos/catalogo";
@@ -77,7 +78,7 @@ export interface ServicioNuevo {
 }
 
 /** Respuesta de un paso: texto, lista (multi / verificación) o colecciones (ejecutores, fotos, gastos). */
-export type ValorPaso = string | string[] | Ejecutor[] | FotoReporte[] | ItemGasto[];
+export type ValorPaso = string | string[] | Ejecutor[] | FotoReporte[] | ItemGasto[] | Anexo[];
 
 interface Props {
   titulo: string;

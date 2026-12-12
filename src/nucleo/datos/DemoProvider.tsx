@@ -49,7 +49,7 @@ import { planCliente, planProyectoNuevo, type ProyectoPendiente } from "@/nucleo
 import { normalizarServicio, validarServicio } from "@/nucleo/servicios";
 import { TIPO_PROYECTO_BASE, prefijoVariante, serieConsecutivo, type TipoProyecto } from "@/nucleo/variantes";
 import { buscarOpcion, comparable, limpiarOpcion } from "@/nucleo/opciones";
-import { MAX_ANEXOS, type Anexo } from "@/nucleo/anexos";
+import { MAX_ANEXOS, anexosDe, type Anexo } from "@/nucleo/anexos";
 import { CORRIGIO_EN_REVISION, puede, puedeAnexar, puedeConvertirRequerimiento, puedeCrearTipo, puedeEditarDoc, puedeFirmaClienteEnSitio, puedeRetirarDoc, puedeUsarTipo, puedeVerCuenta, puedeVerDoc, puedeVerProyecto } from "@/nucleo/permisos";
 import { aplicarCambios, calcularCambios, rebasar, vacio, type Cambios, type EstadoCompartido } from "@/nucleo/datos/cambios";
 import {
@@ -1118,8 +1118,11 @@ function DatosProvider({ children, modo, cambiarModo }: { children: React.ReactN
             const autor = prev.usuarios.find((x) => x.id === prev.usuarioId);
             if (!autor || !puedeEditarDoc(autor, existente)) return prev;
             // La variante de formato se recalcula mientras es borrador (el generador la resuelve por proyecto o cliente)
-            // Los anexos solo cambian con «Anexar» / «Quitar» (anexar): la edición conserva los guardados
-            const datosEditados = "anexos" in (existente.datos as object) ? { ...doc.datos, anexos: (existente.datos as { anexos?: unknown }).anexos } : doc.datos;
+            // Anexos: la edición conserva los guardados (se quitan con «Quitar» en el detalle) y suma los
+            // nuevos del paso «Documentos anexos»; un borrador del asistente sin los últimos no los borra
+            const guardados = anexosDe(existente);
+            const delAsistente = anexosDe(doc);
+            const datosEditados = guardados.length || delAsistente.length ? { ...doc.datos, anexos: [...guardados, ...delAsistente.filter((a) => !guardados.some((g) => g.id === a.id))].slice(0, MAX_ANEXOS) } : doc.datos;
             const dir0 = conDirectorio(prev, { ...existente, datos: datosEditados, clienteId: doc.clienteId, proyectoId: doc.proyectoId || undefined, variante: doc.variante ?? existente.variante, actualizado: ahora() } as Documento);
             // Proyecto nuevo del generador: después del directorio (su cliente ya está resuelto)
             const pry = conProyectoNuevo({ ...prev, clientes: dir0.clientes, auditoria: dir0.auditoria }, dir0.doc, opciones?.proyectoNuevo);

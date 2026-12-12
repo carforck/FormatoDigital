@@ -114,6 +114,75 @@ export async function pdfDeHojas(raiz: HTMLElement, papel: "A4" | "letter", canc
   return pdf.output("arraybuffer");
 }
 
+/** Una imagen (data URL) como JPEG o PNG que pdf-lib pueda incrustar; WebP y otras pasan por un canvas a JPEG. */
+async function imagenParaPdf(src: string): Promise<{ tipo: "jpg" | "png"; bytes: Uint8Array }> {
+  const { bytesDeDataUrl } = await import("@/nucleo/anexos");
+  if (src.startsWith("data:image/jpeg")) return { tipo: "jpg", bytes: bytesDeDataUrl(src) };
+  if (src.startsWith("data:image/png")) return { tipo: "png", bytes: bytesDeDataUrl(src) };
+  const img = await new Promise<HTMLImageElement>((ok, mal) => {
+    const i = new Image();
+    i.onload = () => ok(i);
+    i.onerror = () => mal(new Error("No se pudo leer la imagen"));
+    i.src = src;
+  });
+  const c = document.createElement("canvas");
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(img, 0, 0);
+  const jpeg = c.toDataURL("image/jpeg", 0.85);
+  c.width = c.height = 0;
+  return { tipo: "jpg", bytes: bytesDeDataUrl(jpeg) };
+}
+
+/**
+ * PDF del documento con sus anexos (pedido: «que al descargar el PDF vengan los anexos»): después
+ * de las hojas del documento van las páginas de cada PDF anexo y cada imagen en su propia página
+ * (ajustada a la hoja, centrada). Word y Excel no se pueden convertir a páginas en el navegador:
+ * van incrustados como archivos adjuntos del PDF (panel de adjuntos de Acrobat, Edge o Chrome).
+ * Devuelve el PDF y los anexos que no se pudieron unir (p. ej. un PDF protegido), para el ZIP.
+ */
+export async function unirAnexos(base: ArrayBuffer, anexos: import("@/nucleo/anexos").Anexo[], papel: "A4" | "letter"): Promise<{ pdf: ArrayBuffer; sinUnir: import("@/nucleo/anexos").Anexo[] }> {
+  if (!anexos.length) return { pdf: base, sinUnir: [] };
+  const [{ PDFDocument }, { bytesDeDataUrl, claseAnexo }] = await Promise.all([import("pdf-lib"), import("@/nucleo/anexos")]);
+  const doc = await PDFDocument.load(base);
+  const [anchoPt, altoPt] = PAPEL[papel];
+  const margen = 36;
+  const sinUnir: import("@/nucleo/anexos").Anexo[] = [];
+  for (const a of anexos) {
+    if (!a.src.startsWith("data:")) {
+      sinUnir.push(a);
+      continue;
+    }
+    const clase = claseAnexo(a.nombre);
+    try {
+      if (clase === "pdf") {
+        const otro = await PDFDocument.load(bytesDeDataUrl(a.src), { ignoreEncryption: true });
+        const paginas = await doc.copyPages(otro, otro.getPageIndices());
+        paginas.forEach((p) => doc.addPage(p));
+      } else if (clase === "imagen") {
+        const { tipo, bytes } = await imagenParaPdf(a.src);
+        const img = tipo === "jpg" ? await doc.embedJpg(bytes) : await doc.embedPng(bytes);
+        const escala = Math.min((anchoPt - 2 * margen) / img.width, (altoPt - 2 * margen) / img.height, 1);
+        const w = img.width * escala;
+        const h = img.height * escala;
+        const p = doc.addPage([anchoPt, altoPt]);
+        p.drawImage(img, { x: (anchoPt - w) / 2, y: altoPt - margen - h, width: w, height: h });
+      } else {
+        await doc.attach(bytesDeDataUrl(a.src), a.nombre, { mimeType: a.mime, description: `Anexo: ${a.nombre}`, creationDate: new Date(a.fecha), modificationDate: new Date(a.fecha) });
+        // También va suelto en el ZIP: no todos los visores muestran los adjuntos del PDF
+        sinUnir.push(a);
+      }
+    } catch {
+      sinUnir.push(a);
+    }
+  }
+  const bytes = await doc.save();
+  return { pdf: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, sinUnir };
+}
+
 /** ZIP con los PDF (nombre → contenido) y el índice. */
 export async function armarZip(archivos: { nombre: string; datos: ArrayBuffer }[], csv: string): Promise<Blob> {
   const { default: JSZip } = await import("jszip");

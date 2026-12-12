@@ -25,6 +25,8 @@ export function useZipDocumentos(): {
   generando: boolean;
   /** Genera y descarga el ZIP con `docs` (en ese orden) con el nombre `nombre`. */
   generar: (docs: Documento[], nombre: string, revelarClaves?: boolean) => Promise<void>;
+  /** Descarga el PDF de un documento con sus anexos unidos al final. */
+  pdfConAnexos: (d: Documento) => Promise<void>;
   cancelar: () => void;
   reiniciar: () => void;
   /** Escenario oculto donde se dibuja cada documento: móntalo dentro del componente. */
@@ -64,24 +66,49 @@ export function useZipDocumentos(): {
     }
   };
 
+  /** PDF de un documento (sus hojas dibujadas) con los anexos unidos al final. */
+  const pdfDocumento = async (d: Documento, revelarClaves: boolean) => {
+    const { pdfDeHojas, unirAnexos } = await import("@/nucleo/exportar-pdf");
+    const el = await dibujar(d, paraLote(u, d, revelarClaves).verSensibles);
+    const base = await pdfDeHojas(el, papelDe(d.tipo), () => cancelado.current);
+    return unirAnexos(base, anexosDe(d), papelDe(d.tipo));
+  };
+
+  /** Descarga el PDF de un documento con sus anexos («PDF con anexos» del detalle y del listado). */
+  const pdfConAnexos = async (d: Documento) => {
+    if (fase.tipo === "generando") return;
+    cancelado.current = false;
+    try {
+      setFase({ tipo: "generando", hecho: 0, total: 1, actual: d.codigo });
+      const { descargar } = await import("@/nucleo/exportar-pdf");
+      const { pdf } = await pdfDocumento(d, false);
+      const nombre = nombrePdf(d);
+      if (urlHecha.current) URL.revokeObjectURL(urlHecha.current);
+      urlHecha.current = descargar(new Blob([pdf], { type: "application/pdf" }), nombre);
+      setFase({ tipo: "listo" });
+    } catch (e) {
+      setFase({ tipo: "error", texto: e instanceof Error ? e.message : "No se pudo generar el PDF" });
+    } finally {
+      setEnEscena(null);
+    }
+  };
+
   const generar = async (docs: Documento[], nombre: string, revelarClaves = false) => {
     if (!docs.length) return;
     cancelado.current = false;
     const nombres = nombresUnicos(docs.map(nombrePdf));
     const archivos: { nombre: string; datos: ArrayBuffer }[] = [];
     try {
-      const { pdfDeHojas, armarZip, descargar, Cancelado } = await import("@/nucleo/exportar-pdf");
+      const { armarZip, descargar, Cancelado } = await import("@/nucleo/exportar-pdf");
       try {
         for (let i = 0; i < docs.length; i++) {
           if (cancelado.current) throw new Cancelado();
           const d = docs[i];
           setFase({ tipo: "generando", hecho: i, total: docs.length, actual: d.codigo });
-          const el = await dibujar(d, paraLote(u, d, revelarClaves).verSensibles);
-          archivos.push({ nombre: nombres[i], datos: await pdfDeHojas(el, papelDe(d.tipo), () => cancelado.current) });
-        }
-        // Anexos de cada documento (reporte, cotización): anexos/<CÓDIGO>/<archivo>
-        for (const d of docs) {
-          for (const a of anexosDe(d)) {
+          // PDF del documento con sus anexos unidos; Word, Excel o lo que no se pudo unir va también suelto
+          const { pdf, sinUnir } = await pdfDocumento(d, revelarClaves);
+          archivos.push({ nombre: nombres[i], datos: pdf });
+          for (const a of sinUnir) {
             if (a.src.startsWith("data:")) archivos.push({ nombre: `anexos/${d.codigo}/${a.nombre}`, datos: bytesDeDataUrl(a.src).buffer as ArrayBuffer });
           }
         }
@@ -117,6 +144,7 @@ export function useZipDocumentos(): {
     fase,
     generando: fase.tipo === "generando",
     generar,
+    pdfConAnexos,
     cancelar: () => {
       cancelado.current = true;
     },

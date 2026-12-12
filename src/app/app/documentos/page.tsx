@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils";
 import { avance } from "@/nucleo/validar";
 import { TIPOS_DOC, clienteDoc, formatoDe, infoDoc, rutaNuevo, textoBusqueda, tituloDoc } from "@/modulos/registro";
 import { puedeCrearTipo, puedeEditarDoc } from "@/nucleo/permisos";
+import { anexosDe } from "@/nucleo/anexos";
 import { MAXIMO_EXPORTAR, esMes, mesesCon, parteArchivo } from "@/nucleo/exportar";
 import { abrirImpresion, tituloArchivo } from "@/nucleo/impresion";
 import { IconoDoc } from "@/components/ui/icono-doc";
@@ -148,7 +149,8 @@ function Documentos() {
     setAviso(`${b.length === 1 ? "Se eliminó 1 borrador" : `Se eliminaron ${b.length} borradores`}.${omitidos ? ` ${omitidos} no se eliminaron: solo se borran tus propios borradores.` : ""}`);
   };
 
-  const pdf = (d: Documento) => abrirImpresion(router, { doc: d.id, titulo: tituloArchivo([d.codigo, infoDoc(d.tipo).formato.corto, clienteDoc(d)]) });
+  // Con anexos: PDF generado con los anexos unidos; sin anexos: la impresión (texto seleccionable)
+  const pdf = (d: Documento) => (anexosDe(d).length ? void zip.pdfConAnexos(d) : abrirImpresion(router, { doc: d.id, titulo: tituloArchivo([d.codigo, infoDoc(d.tipo).formato.corto, clienteDoc(d)]) }));
 
   const proyectos = demo.proyectosVisibles.filter((p) => !cliente || p.clienteId === cliente);
   const codigoProyecto = (id?: string) => demo.proyectos.find((p) => p.id === id)?.codigo;
@@ -371,7 +373,7 @@ function Documentos() {
                           <PenLine className="h-4 w-4" />
                         </Link>
                       )}
-                      <button type="button" onClick={() => pdf(d)} className={accion} title="PDF" aria-label={`PDF de ${d.codigo}`}>
+                      <button type="button" onClick={() => pdf(d)} className={accion} title={anexosDe(d).length ? `PDF con ${anexosDe(d).length} anexo(s)` : "PDF"} aria-label={`PDF de ${d.codigo}`}>
                         <Printer className="h-4 w-4" />
                       </button>
                       {editable && d.estado === "borrador" && (

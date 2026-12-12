@@ -6,7 +6,11 @@
  */
 
 import { PERSONAS, tipoPersonaDe } from "@/nucleo/personas";
+import { createElement } from "react";
+
+import { PasoAnexos } from "@/components/docs/PasoAnexos";
 import type { ModuloDocumento } from "@/modulos/contrato";
+import type { Anexo } from "@/nucleo/anexos";
 import { cop, pesosEnLetras } from "@/nucleo/letras";
 
 import { diasEntre, sumarDias, totalesCotizacion } from "./calculos";
@@ -117,10 +121,23 @@ export const moduloCotizaciones: ModuloDocumento<DatosCotizacion> = {
     { id: "tiempoEntrega", tipo: "texto", resaltar: "tiempoEntrega", pregunta: "¿Tiempo de entrega o ejecución?", sugerencias: SUGERENCIAS_TIEMPO_ENTREGA },
     { id: "garantia", tipo: "texto", resaltar: "garantia", opcional: true, pregunta: "¿Garantía?", sugerencias: SUGERENCIAS_GARANTIA },
     { id: "observaciones", tipo: "textarea", resaltar: "observaciones", opcional: true, pregunta: "¿Observaciones para el cliente?", sugerencias: ["No incluye obras civiles ni resanes.", "Trabajos en horario diurno; en horario nocturno se cotiza aparte."] },
+    {
+      // Documentos anexos (pedido: anexar al crear; al descargar el PDF van unidos al final)
+      id: "anexos",
+      tipo: "componente",
+      opcional: true,
+      pregunta: "¿Anexamos algún documento? PDF, Word, Excel o imágenes.",
+      ayuda: "Al descargar el PDF, los PDF e imágenes anexos salen al final; Word y Excel van adjuntos dentro del PDF.",
+      render: (avanzar) => createElement(PasoAnexos, { actuales: datos.anexos ?? [], avanzar }),
+    },
     { id: "confirmar", tipo: "select", resaltar: "total", pregunta: "¿Revisamos el total?", opciones: ["Ver resumen"], agregar: false },
   ],
 
   aplicar: (id, v, datos, extras) => {
+    if (id === "anexos") {
+      const nuevos = v as Anexo[];
+      return { cambio: nuevos.length ? { anexos: [...(datos.anexos ?? []), ...nuevos] } : {}, mensaje: nuevos.length ? `Anexé ${nuevos.length} documento(s). Al descargar el PDF salen al final.` : undefined };
+    }
     if (id === "servicios") {
       const elegidos = [...CATALOGO_SERVICIOS, ...(extras?.serviciosPropios ?? [])].filter((s) => (v as string[]).includes(etiquetaServicio(s)));
       const nuevos = elegidos.filter((s) => !datos.items.some((i) => i.descripcion === s.descripcion)).map((s) => itemDeCatalogo(s));

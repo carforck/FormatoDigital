@@ -9,14 +9,13 @@
  * Las claves del acta van enmascaradas salvo que quien exporta pueda verlas y marque la casilla.
  * Reglas y nombres: @/nucleo/exportar; PDF y ZIP: @/nucleo/exportar-pdf.
  */
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Download, Loader2, Printer, X } from "lucide-react";
 
-import { HojasDocumento } from "@/components/docs/HojasDocumento";
+import { useZipDocumentos } from "@/components/docs/useZipDocumentos";
 import { Button } from "@/components/ui/button";
 import { fondoQueCierra, useModal } from "@/components/ui/useModal";
-import { equiposAtendidos, equiposIdsDe } from "@/modulos/equipos/logica";
 import { TIPOS_DOC, cantidadDoc, formatoDe } from "@/modulos/registro";
 import { ETIQUETA_ESTADO } from "@/nucleo/catalogos";
 import { hoy, useDemo } from "@/nucleo/datos/DemoProvider";
@@ -24,14 +23,8 @@ import {
   AVISO_EXPORTAR,
   ESTADOS_EXPORTAR,
   MAXIMO_EXPORTAR,
-  csvIndice,
-  filasIndice,
   mesesCon,
-  nombrePdf,
   nombreZip,
-  nombresUnicos,
-  papelDe,
-  paraLote,
   puedeRevelarAlguno,
   queryExportar,
   seleccionarMes,
@@ -53,8 +46,6 @@ function nombreMes(mes: string): string {
   return new Date(a, m - 1, 1).toLocaleDateString("es-CO", { month: "long", year: "numeric" });
 }
 
-type Fase = { tipo: "listo" } | { tipo: "generando"; hecho: number; total: number; actual: string } | { tipo: "hecho"; url: string; nombre: string; n: number } | { tipo: "error"; texto: string };
-
 export function ExportarMes({ onCerrar, inicial }: Props) {
   const demo = useDemo();
   const router = useRouter();
@@ -66,94 +57,33 @@ export function ExportarMes({ onCerrar, inicial }: Props) {
   const [tipo, setTipo] = useState<TipoDoc | "">(inicial?.tipo ?? "");
   const [clienteId, setClienteId] = useState(inicial?.clienteId ?? "");
   const [proyectoId, setProyectoId] = useState(inicial?.proyectoId ?? "");
-  const [estados, setEstados] = useState<Estado[]>(ESTADOS_EXPORTAR);
+  const [estados, setEstados] = useState<Estado[]>(inicial?.estados?.length ? inicial.estados : ESTADOS_EXPORTAR);
   const [revelar, setRevelar] = useState(false);
-  const [fase, setFase] = useState<Fase>({ tipo: "listo" });
-  const generando = fase.tipo === "generando";
-
-  // Escenario oculto donde se dibuja cada documento antes de pasarlo a PDF
-  const [enEscena, setEnEscena] = useState<{ doc: Documento; verSensibles: boolean } | null>(null);
-  const escena = useRef<HTMLDivElement>(null);
-  const cancelado = useRef(false);
-  const urlHecha = useRef<string | null>(null);
+  const zip = useZipDocumentos();
+  const { fase, generando } = zip;
 
   const cerrar = () => {
-    cancelado.current = true;
+    zip.cancelar();
     onCerrar();
   };
   const dialogo = useModal<HTMLDivElement>(cerrar);
   const fondo = fondoQueCierra(generando ? () => {} : cerrar);
-  // La URL del ZIP se libera al cerrar
-  useEffect(
-    () => () => {
-      cancelado.current = true;
-      if (urlHecha.current) URL.revokeObjectURL(urlHecha.current);
-    },
-    [],
-  );
-
   const filtros: FiltrosExportar = { mes, tipo, clienteId, proyectoId, estados };
   const seleccion = seleccionarMes(u, demo.visibles, filtros);
   const demasiados = seleccion.length > MAXIMO_EXPORTAR;
   const ofrecerClaves = puedeRevelarAlguno(u, seleccion);
   const tipos = TIPOS_DOC.filter((t) => demo.visibles.some((d) => d.tipo === t));
   const proyectos = demo.proyectosVisibles.filter((p) => !clienteId || p.clienteId === clienteId);
-  const autor = (id: string) => demo.usuarios.find((x) => x.id === id)?.nombre ?? "—";
   const sel = "w-full rounded-md border border-slate-200 bg-white px-2 py-2 text-sm";
 
   const imprimir = () => {
-    cancelado.current = true;
+    zip.cancelar();
     abrirImpresion(router, { lote: queryExportar(filtros, revelar && ofrecerClaves), titulo: tituloMes(mes) });
-  };
-
-  /** Dibuja el documento en el escenario y espera a que esté listo (fotos y fuentes). */
-  const dibujar = async (doc: Documento, verSensibles: boolean): Promise<HTMLElement> => {
-    setEnEscena({ doc, verSensibles });
-    const { esperarImagenes } = await import("@/nucleo/exportar-pdf");
-    const inicio = Date.now();
-    for (;;) {
-      const el = escena.current?.querySelector<HTMLElement>(`[data-escena="${CSS.escape(doc.id)}"]`);
-      if (el?.querySelector(".doc-print")) {
-        await esperarImagenes(el);
-        return el;
-      }
-      if (Date.now() - inicio > 10000) throw new Error(`No se pudo dibujar ${doc.codigo}`);
-      await new Promise((r) => setTimeout(r, 30));
-    }
   };
 
   const descargarZip = async () => {
     if (!seleccion.length || demasiados) return;
-    cancelado.current = false;
-    const docs = seleccion;
-    const nombres = nombresUnicos(docs.map(nombrePdf));
-    const archivos: { nombre: string; datos: ArrayBuffer }[] = [];
-    try {
-      const { pdfDeHojas, armarZip, descargar, Cancelado } = await import("@/nucleo/exportar-pdf");
-      try {
-        for (let i = 0; i < docs.length; i++) {
-          if (cancelado.current) throw new Cancelado();
-          const d = docs[i];
-          setFase({ tipo: "generando", hecho: i, total: docs.length, actual: d.codigo });
-          const el = await dibujar(d, paraLote(u, d, revelar && ofrecerClaves).verSensibles);
-          archivos.push({ nombre: nombres[i], datos: await pdfDeHojas(el, papelDe(d.tipo), () => cancelado.current) });
-        }
-        setFase({ tipo: "generando", hecho: docs.length, total: docs.length, actual: "indice.csv" });
-        const blob = await armarZip(archivos, csvIndice(filasIndice(docs, autor, nombres)));
-        if (cancelado.current) throw new Cancelado();
-        const nombre = nombreZip(mes);
-        if (urlHecha.current) URL.revokeObjectURL(urlHecha.current);
-        urlHecha.current = descargar(blob, nombre);
-        setFase({ tipo: "hecho", url: urlHecha.current, nombre, n: docs.length });
-      } catch (e) {
-        if (e instanceof Cancelado) setFase({ tipo: "listo" });
-        else throw e;
-      }
-    } catch (e) {
-      setFase({ tipo: "error", texto: e instanceof Error ? e.message : "No se pudo generar el ZIP" });
-    } finally {
-      setEnEscena(null);
-    }
+    await zip.generar(seleccion, nombreZip(mes), revelar && ofrecerClaves);
   };
 
   const cambiarEstado = (e: Estado) => setEstados((x) => (x.includes(e) ? x.filter((y) => y !== e) : [...x, e]));
@@ -292,9 +222,7 @@ export function ExportarMes({ onCerrar, inicial }: Props) {
           {generando ? (
             <Button
               variant="outline"
-              onClick={() => {
-                cancelado.current = true;
-              }}
+              onClick={zip.cancelar}
             >
               Cancelar
             </Button>
@@ -314,14 +242,7 @@ export function ExportarMes({ onCerrar, inicial }: Props) {
         </p>
       </div>
 
-      {/* Escenario: fuera de la pantalla, con el ancho de la hoja; aquí se dibuja cada documento para el PDF */}
-      <div ref={escena} aria-hidden className="pointer-events-none fixed top-0" style={{ left: -10000, width: 816 }} data-escena-exportar>
-        {enEscena && (
-          <div key={enEscena.doc.id} data-escena={enEscena.doc.id} className="bg-white">
-            <HojasDocumento doc={enEscena.doc} verSensibles={enEscena.verSensibles} config={demo.config} equipos={equiposAtendidos(equiposIdsDe(enEscena.doc), demo.equiposVisibles)} />
-          </div>
-        )}
-      </div>
+      {zip.escena}
     </div>
   );
 }

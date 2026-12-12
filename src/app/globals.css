@@ -169,6 +169,11 @@
   --serie-g: #6E8FB8;
 }
 /* Series de las gráficas en tema claro (el modo oscuro las redefine arriba en .dark) */
+/* Colores de cliente (categórico, orden fijo: el color sigue al cliente, no a su puesto).
+   Paleta de referencia validada (CVD y visión normal) en claro (#fff) y oscuro (#171C19);
+   en claro cuatro quedan bajo 3:1, por eso las gráficas por cliente llevan nombre y tabla. */
+:root { --cliente-1: #257de0; --cliente-2: #f47230; --cliente-3: #00b894; --cliente-4: #f2a600; --cliente-5: #ee7fac; --cliente-6: #008a17; --cliente-7: #6a4ce2; --cliente-8: #ec4647; --cliente-otros: #94a3b8; }
+.dark { --cliente-1: #338ced; --cliente-2: #e76624; --cliente-3: #00a888; --cliente-4: #d28e05; --cliente-5: #e24d8b; --cliente-6: #0aac23; --cliente-7: #9887ef; --cliente-8: #eb6263; --cliente-otros: #64748b; }
 :root { --serie-a: #4F6FD0; --serie-b: #4E9A2A; --serie-c: #9A6BD8; --serie-d: #B9741C; --serie-e: #1F8C88; --serie-f: #C2456F; --serie-g: #17375E; }
 
 /* Superficies */
@@ -178,6 +183,8 @@
 .dark .bg-slate-100 { background-color: #1F2621 !important; }
 .dark .bg-slate-200 { background-color: #29312B !important; }
 .dark .bg-sotec-soft { background-color: rgb(146 208 80 / 0.12) !important; }
+/* Casillas tipo «chip» marcadas (p. ej. estados de «Exportar mes»): el fondo claro dejaba el texto ilegible */
+.dark .has-\[\:checked\]\:bg-sotec-soft:has(:checked) { background-color: rgb(146 208 80 / 0.12) !important; }
 .dark .bg-sotec-soft\/50, .dark .bg-sotec-soft\/60 { background-color: rgb(146 208 80 / 0.08) !important; }
 .dark .hover\:bg-slate-50:hover, .dark .hover\:bg-slate-100:hover { background-color: #232B25 !important; }
 .dark .hover\:bg-sotec-soft:hover, .dark .hover\:bg-sotec-soft\/50:hover { background-color: rgb(146 208 80 / 0.14) !important; }
@@ -206,7 +213,7 @@
 .dark .bg-amber-50 { background-color: rgb(245 158 11 / 0.14) !important; }
 .dark .bg-rose-50 { background-color: rgb(244 63 94 / 0.14) !important; }
 .dark .bg-sky-50 { background-color: rgb(14 165 233 / 0.14) !important; }
-.dark .text-emerald-700, .dark .text-emerald-800 { color: #6EE7B7 !important; }
+.dark .text-emerald-700, .dark .text-emerald-800, .dark .text-emerald-900 { color: #6EE7B7 !important; }
 .dark .text-amber-700, .dark .text-amber-800, .dark .text-amber-900 { color: #FCD34D !important; }
 .dark .text-rose-700, .dark .text-rose-800 { color: #FDA4AF !important; }
 .dark .text-sky-800, .dark .text-sky-900 { color: #7DD3FC !important; }

@@ -7,6 +7,7 @@
  */
 import type { CuentaCobro } from "@/modulos/cobros/tipos";
 import { infoDoc } from "@/modulos/registro";
+import { admiteAnexos } from "@/nucleo/anexos";
 import { cotizacionDe } from "@/modulos/requerimientos/conversion";
 import type { Documento, Proyecto, Rol, TipoDoc, Usuario } from "@/nucleo/tipos";
 
@@ -123,6 +124,17 @@ export function revisionSinTocar(d: Documento): boolean {
 export function puedeEditarDoc(u: Usuario, d: Documento): boolean {
   if (u.rol === "cliente" || !puedeUsarTipo(u.rol, d.tipo) || d.autorId !== u.id) return false;
   return d.estado === "borrador" || d.estado === "rechazado" || revisionSinTocar(d);
+}
+
+/**
+ * Quién agrega o quita documentos anexos (reporte técnico y cotización). Igual que lo que
+ * acepta guardar_espacio (0016): la administración siempre; el autor mientras no esté aprobado
+ * ni cerrado (lo aprobado no cambia de contenido); el supervisor no toca el contenido ajeno.
+ */
+export function puedeAnexar(u: Usuario, d: Documento): boolean {
+  if (!admiteAnexos(d.tipo) || u.rol === "cliente" || !puedeUsarTipo(u.rol, d.tipo)) return false;
+  if (u.rol === "admin") return true;
+  return d.autorId === u.id && d.estado !== "aprobado" && d.estado !== "cerrado";
 }
 
 /**

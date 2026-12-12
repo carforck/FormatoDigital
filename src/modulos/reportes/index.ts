@@ -55,7 +55,7 @@ export const moduloReportes: ModuloDocumento<DatosReporte> = {
   visibleCliente: true,
   color: "var(--serie-a)",
   flujo: { aprobar: "Aprobar", firmaAlAprobar: false, cierre: "cliente", campoFirmaCliente: "firmaCliente", cerrar: "Firmar como cliente", eventoCierre: "Firmó como cliente" },
-  duplicar: (d, hoy) => ({ ...d, fecha: hoy, firmaTecnico: "", firmaCliente: "", nombreRecibe: "", cargoRecibe: "" }),
+  duplicar: (d, hoy) => ({ ...d, fecha: hoy, firmaTecnico: "", firmaCliente: "", nombreRecibe: "", cargoRecibe: "", anexos: [] }),
   alElegirProyecto: (p) => ({
     cambio: { proyecto: `${p.codigo} · ${p.nombre}` },
     mensaje: `El reporte queda en el proyecto ${p.codigo} · ${p.nombre}${p.sitio ? ` (${p.sitio})` : ""}.`,

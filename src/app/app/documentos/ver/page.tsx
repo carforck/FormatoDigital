@@ -9,6 +9,8 @@
  * aprobar) se muestra el motivo. Sale con la variante de formato guardada en el documento
  * (`doc.variante`, @/nucleo/variantes; sin ella, SOTEC). Params: ?desde= (regreso), ?ok=guardado|enviado.
  */
+import { Anexos } from "@/components/docs/Anexos";
+import { admiteAnexos } from "@/nucleo/anexos";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -397,6 +399,8 @@ function Detalle() {
           </Button>
         </div>
       )}
+
+      {admiteAnexos(doc.tipo) && <Anexos doc={doc} />}
 
       {atendidos.length > 0 && (
         <section aria-label="Equipos atendidos" className="print:hidden rounded-lg border border-slate-200 bg-white p-3">

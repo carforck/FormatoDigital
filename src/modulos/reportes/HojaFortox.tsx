@@ -38,7 +38,7 @@ const FORTOX = {
 /** Tipos de mantenimiento con casilla en el formato de Fortox. */
 const TIPOS_FORTOX = ["Preventivo", "Correctivo", "Garantía"] as const;
 
-type CampoTexto = Exclude<keyof DatosReporte, "fotos">;
+type CampoTexto = Exclude<keyof DatosReporte, "fotos" | "anexos">;
 type Campo = (k: CampoTexto, opts?: { multiline?: boolean; type?: "text" | "date" | "time" | "email" | "tel"; placeholder?: string }) => ReactNode;
 
 /** Logo, título y NIT de Fortox; con `codigoDoc`, el «No.» del reporte. */

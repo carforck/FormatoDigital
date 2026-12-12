@@ -162,6 +162,7 @@ export const moduloCotizaciones: ModuloDocumento<DatosCotizacion> = {
     items: d.items.map((i) => ({ ...i, id: idItem() })),
     firmaCliente: "",
     aceptaFecha: "",
+    anexos: [],
   }),
 };
 

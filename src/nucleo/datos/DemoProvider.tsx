@@ -49,7 +49,8 @@ import { planCliente, planProyectoNuevo, type ProyectoPendiente } from "@/nucleo
 import { normalizarServicio, validarServicio } from "@/nucleo/servicios";
 import { TIPO_PROYECTO_BASE, prefijoVariante, serieConsecutivo, type TipoProyecto } from "@/nucleo/variantes";
 import { buscarOpcion, comparable, limpiarOpcion } from "@/nucleo/opciones";
-import { CORRIGIO_EN_REVISION, puede, puedeConvertirRequerimiento, puedeCrearTipo, puedeEditarDoc, puedeFirmaClienteEnSitio, puedeRetirarDoc, puedeUsarTipo, puedeVerCuenta, puedeVerDoc, puedeVerProyecto } from "@/nucleo/permisos";
+import { MAX_ANEXOS, type Anexo } from "@/nucleo/anexos";
+import { CORRIGIO_EN_REVISION, puede, puedeAnexar, puedeConvertirRequerimiento, puedeCrearTipo, puedeEditarDoc, puedeFirmaClienteEnSitio, puedeRetirarDoc, puedeUsarTipo, puedeVerCuenta, puedeVerDoc, puedeVerProyecto } from "@/nucleo/permisos";
 import { aplicarCambios, calcularCambios, rebasar, vacio, type Cambios, type EstadoCompartido } from "@/nucleo/datos/cambios";
 import {
   CLIENTES_SEED,
@@ -320,6 +321,11 @@ interface Api extends Estado, ApiEquipos {
   duplicar: (id: string) => string | null;
   /** Borra un borrador propio; el consecutivo no se libera. */
   eliminar: (id: string) => void;
+  /**
+   * Reemplaza los documentos anexos (reporte y cotización) con `anexos`; `accion` y `nombre`
+   * quedan en la trazabilidad y la auditoría. Devuelve el motivo si no se pudo, o null.
+   */
+  anexar: (id: string, anexos: Anexo[], accion: "Anexó documento" | "Quitó anexo", nombre: string) => string | null;
   marcarLeidas: () => void;
   // Directorio y configuración
   /** Crea o actualiza un usuario (requiere `usuarios`). */
@@ -1112,7 +1118,9 @@ function DatosProvider({ children, modo, cambiarModo }: { children: React.ReactN
             const autor = prev.usuarios.find((x) => x.id === prev.usuarioId);
             if (!autor || !puedeEditarDoc(autor, existente)) return prev;
             // La variante de formato se recalcula mientras es borrador (el generador la resuelve por proyecto o cliente)
-            const dir0 = conDirectorio(prev, { ...existente, datos: doc.datos, clienteId: doc.clienteId, proyectoId: doc.proyectoId || undefined, variante: doc.variante ?? existente.variante, actualizado: ahora() } as Documento);
+            // Los anexos solo cambian con «Anexar» / «Quitar» (anexar): la edición conserva los guardados
+            const datosEditados = "anexos" in (existente.datos as object) ? { ...doc.datos, anexos: (existente.datos as { anexos?: unknown }).anexos } : doc.datos;
+            const dir0 = conDirectorio(prev, { ...existente, datos: datosEditados, clienteId: doc.clienteId, proyectoId: doc.proyectoId || undefined, variante: doc.variante ?? existente.variante, actualizado: ahora() } as Documento);
             // Proyecto nuevo del generador: después del directorio (su cliente ya está resuelto)
             const pry = conProyectoNuevo({ ...prev, clientes: dir0.clientes, auditoria: dir0.auditoria }, dir0.doc, opciones?.proyectoNuevo);
             const dir = { ...dir0, doc: pry.doc, auditoria: pry.auditoria };
@@ -1379,6 +1387,20 @@ function DatosProvider({ children, modo, cambiarModo }: { children: React.ReactN
         const copia = { ...d, ...n, datos, estado: "borrador", autorId: usuario.id, creado: ahora(), actualizado: ahora(), motivoRechazo: undefined, origenId: undefined, historial: [] } as Documento;
         api.guardar(copia);
         return copia.id;
+      },
+
+      anexar(id, anexos, accion, nombre) {
+        if (anexos.length > MAX_ANEXOS) return `Máximo ${MAX_ANEXOS} anexos por documento.`;
+        const ok = transicion(id, (d, prev) => {
+          const u = prev.usuarios.find((x) => x.id === prev.usuarioId);
+          // Mismas reglas que guardar_espacio: la administración siempre, el autor antes de aprobar
+          if (!u || !puedeAnexar(u, d)) return null;
+          return {
+            doc: { ...d, datos: { ...d.datos, anexos }, actualizado: ahora(), historial: [...d.historial, evento(prev, accion, nombre)] } as Documento,
+            auditoria: registrar(prev, accion, `${d.codigo} · ${nombre}`),
+          };
+        });
+        return ok ? null : "Ya no puedes cambiar los anexos de este documento (está aprobado o cerrado, o no es tuyo).";
       },
 
       eliminar(id) {

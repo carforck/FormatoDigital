@@ -1,3 +1,5 @@
+import type { Anexo } from "@/nucleo/anexos";
+
 /**
  * Tipos del reporte técnico (FO-GSST-22). El contenido se guarda en
  * `documentos.datos` (jsonb); las fotos del anexo, en `archivos` (Storage).
@@ -53,4 +55,6 @@ export interface DatosReporte {
   cargoTecnico?: string;
   /** Registro fotográfico: sale en una hoja anexa con el mismo encabezado. */
   fotos?: FotoReporte[];
+  /** Documentos anexos (PDF, Word, Excel o imágenes): @/nucleo/anexos. */
+  anexos?: Anexo[];
 }

@@ -41,7 +41,7 @@ export function duracion(llegada?: string, salida?: string): string {
   return [h ? `${h} h` : "", min ? `${min} min` : "", !h && !min ? "0 min" : ""].filter(Boolean).join(" ");
 }
 
-type CampoTexto = Exclude<keyof DatosReporte, "fotos" | "lugarServicio">;
+type CampoTexto = Exclude<keyof DatosReporte, "fotos" | "anexos" | "lugarServicio">;
 type Campo = (k: CampoTexto, opts?: { multiline?: boolean; type?: "text" | "date" | "time" | "email" | "tel"; placeholder?: string }) => ReactNode;
 
 /** Encabezado de Sevin: logo, título y control documental. */

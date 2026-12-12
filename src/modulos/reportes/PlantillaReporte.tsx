@@ -43,7 +43,7 @@ interface Props {
 }
 
 /** Campos de texto del formato (todo menos el registro fotográfico). */
-type CampoTexto = Exclude<keyof DatosReporte, "fotos">;
+type CampoTexto = Exclude<keyof DatosReporte, "fotos" | "anexos">;
 
 /** Réplica del FO-GSST-22 · Formato de reporte técnico (carta). El anexo de fotos solo sale si hay fotos o se está editando. */
 export function PlantillaReporte({ datos, codigoDoc, editar, firmar, resaltar, equipos = [], empresa }: Props) {

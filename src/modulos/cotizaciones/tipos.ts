@@ -5,6 +5,7 @@
  * en un solo paso de la administración) → cerrada/aceptada (el cliente firma).
  * El cliente sí la ve.
  */
+import type { Anexo } from "@/nucleo/anexos";
 
 /** Línea de la cotización. Valores en pesos colombianos (enteros). */
 export interface ItemCotizacion {
@@ -55,4 +56,6 @@ export interface DatosCotizacion {
   aceptaCargo: string;
   aceptaFecha: string;
   firmaCliente: string;
+  /** Documentos anexos (PDF, Word, Excel o imágenes): @/nucleo/anexos. */
+  anexos?: Anexo[];
 }

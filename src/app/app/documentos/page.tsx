@@ -310,7 +310,9 @@ function Documentos() {
             Seleccionar los {lista.length}
           </label>
         )}
-        <table className="w-full text-sm">
+        {/* En tablet (768–1279 px) se ocultan Autor y Avance; el desplazamiento horizontal es el respaldo para que ninguna acción quede fuera */}
+        <div className="md:overflow-x-auto">
+        <table className="block w-full text-sm md:table">
           <thead className="hidden bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500 md:table-header-group">
             <tr>
               <th className="w-10 py-2 pl-4">
@@ -318,18 +320,18 @@ function Documentos() {
               </th>
               <th className="px-4 py-2">Documento</th>
               <th className="px-4 py-2">Cliente</th>
-              <th className="px-4 py-2">Autor</th>
+              <th className="hidden px-4 py-2 xl:table-cell">Autor</th>
               <th className="px-4 py-2" aria-sort={antiguos ? "ascending" : "descending"}>
                 <button type="button" onClick={() => setAntiguos((x) => !x)} className="inline-flex items-center gap-1 uppercase tracking-wide hover:text-slate-800" title="Ordenar por fecha">
                   Fecha {antiguos ? <ArrowUp className="h-3 w-3" aria-hidden /> : <ArrowDown className="h-3 w-3" aria-hidden />}
                 </button>
               </th>
-              <th className="px-4 py-2">Avance</th>
+              <th className="hidden px-4 py-2 xl:table-cell">Avance</th>
               <th className="px-4 py-2">Estado</th>
               <th className="px-4 py-2 text-right">Acciones</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="block divide-y divide-slate-100 md:table-row-group">
             {pag.visibles.map((d) => {
               const pct = avance(d);
               const marcado = marcados.has(d.id);
@@ -345,7 +347,7 @@ function Documentos() {
                       <IconoDoc tipo={d.tipo} className="h-4 w-4 text-slate-500" />
                       <span className="font-mono">{d.codigo}</span>
                     </Link>
-                    <p className="truncate text-xs text-slate-500 md:max-w-xs">{tituloDoc(d)}</p>
+                    <p className="truncate text-xs text-slate-500 md:max-w-[14rem] xl:max-w-xs">{tituloDoc(d)}</p>
                     {codigoProyecto(d.proyectoId) && (
                       <Link href={`/app/proyectos/ver?id=${d.proyectoId}`} className="mt-0.5 inline-block rounded bg-slate-100 px-1.5 font-mono text-[10px] text-slate-600 hover:underline">
                         {codigoProyecto(d.proyectoId)}
@@ -353,9 +355,9 @@ function Documentos() {
                     )}
                   </td>
                   <td className="block pl-11 pr-4 md:table-cell md:px-4">{clienteDoc(d)}</td>
-                  <td className="block pl-11 pr-4 text-slate-600 md:table-cell md:px-4">{autor(d.autorId)}</td>
+                  <td className="block pl-11 pr-4 text-slate-600 md:hidden xl:table-cell xl:px-4">{autor(d.autorId)}</td>
                   <td className="inline-block pl-11 pr-4 text-slate-600 md:table-cell md:px-4">{fechaCorta(d.creado)}</td>
-                  <td className="hidden px-4 md:table-cell">
+                  <td className="hidden px-4 xl:table-cell">
                     <div className="h-1.5 w-20 rounded bg-slate-200">
                       <div className={cn("h-1.5 rounded", pct === 100 ? "bg-emerald-500" : "bg-amber-400")} style={{ width: `${pct}%` }} />
                     </div>
@@ -388,6 +390,7 @@ function Documentos() {
             })}
           </tbody>
         </table>
+        </div>
         {lista.length === 0 && (
           <div className="p-6 text-center text-sm text-slate-500">
             <p>No hay documentos con esos filtros.</p>

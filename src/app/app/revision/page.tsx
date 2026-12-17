@@ -78,13 +78,13 @@ export default function Revision() {
   };
 
   /**
-   * Bandeja: en escritorio (lg) filas compactas (código, formato, cliente, autor, fecha,
-   * validación, estado, acción); debajo de lg, las tarjetas de siempre.
+   * Bandeja: en escritorio (xl, desde 1280 px) filas compactas (código, formato, cliente, autor, fecha,
+   * validación, estado, acción); debajo de xl, las tarjetas de siempre.
    */
   const bandeja = (lista: Documento[], cta: (d: Documento) => string) => (
     <>
-      <div className="grid gap-3 md:grid-cols-2 lg:hidden">{lista.map((d) => tarjeta(d, cta(d)))}</div>
-      <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm lg:block">
+      <div className="grid gap-3 md:grid-cols-2 xl:hidden">{lista.map((d) => tarjeta(d, cta(d)))}</div>
+      <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm xl:block">
         <table className="w-full text-sm" data-filas-revision>
           <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
             <tr>

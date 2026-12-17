@@ -172,7 +172,9 @@ async function responsive(b, errores) {
   console.log("\n— Responsive (8 anchos)");
   const RUTAS = ["/", "/acceso", "/app", "/app/cobros", "/app/cobros/nueva", "/app/cobros/ver?id=cc-1", "/app/nuevo/gasto", "/app/documentos/ver?id=d-lg-0", "/app/nuevo/reporte", "/app/nuevo/permiso", "/app/documentos", "/app/documentos/ver?id=d-pt-clay",
     "/app/documentos/ver?id=d-rt-clay", "/app/revision", "/app/clientes", "/app/usuarios", "/app/config", "/app/auditoria",
-    "/app/proyectos", "/app/proyectos/ver?id=p-1", "/app/proyectos/editar", "/app/nuevo/cotizacion", "/app/nuevo/reporte?proyecto=p-2", "/app/documentos/ver?id=d-cot-0", "/app/cobros/nueva?proyecto=p-1"];
+    "/app/proyectos", "/app/proyectos/ver?id=p-1", "/app/proyectos/editar", "/app/nuevo/cotizacion", "/app/nuevo/reporte?proyecto=p-2", "/app/documentos/ver?id=d-cot-0", "/app/cobros/nueva?proyecto=p-1",
+    "/app/calendario", "/app/equipos", "/app/mapa", "/app/nuevo/acta", "/app/nuevo/epp", "/app/nuevo/requerimiento", "/app/documentos/ver?id=d-rq-0", "/offline",
+    "/app/documentos?tipo=reporte", "/app/documentos?tipo=cotizacion", "/app/documentos?tipo=requerimiento"];
   const ANCHOS = [320, 375, 414, 768, 1024, 1280, 1440, 1920];
   const p = await nuevaPagina(b, errores);
   await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
@@ -181,6 +183,7 @@ async function responsive(b, errores) {
   await clic(p, "Administrador");
   await sleep(1200);
   const problemas = [];
+  const recortes = [];
   await p.close();
   // Una pestaña por ancho: con ~200 navegaciones, una sola pestaña acumula memoria y Chrome la cierra
   for (const w of ANCHOS) {
@@ -191,10 +194,30 @@ async function responsive(b, errores) {
       await sleep(300);
       const sw = await t.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       if (sw > 0) problemas.push(`${w}px ${r} (+${sw}px)`);
+      // Botones y enlaces del contenido que un contenedor con overflow oculto deja fuera (sin forma de llegar a ellos)
+      const ocultos = await t.evaluate(() => {
+        const fuera = [];
+        for (const e of document.querySelectorAll("main a[href], main button")) {
+          const b = e.getBoundingClientRect();
+          if (!b.width || !b.height || getComputedStyle(e).visibility === "hidden") continue;
+          for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) {
+            const ox = getComputedStyle(a).overflowX;
+            if (ox === "auto" || ox === "scroll") break;
+            if (ox === "hidden" || ox === "clip") {
+              const c = a.getBoundingClientRect();
+              if (b.right > c.right + 1 || b.left < c.left - 1) fuera.push((e.getAttribute("aria-label") || e.textContent).trim().slice(0, 30));
+              break;
+            }
+          }
+        }
+        return fuera;
+      });
+      if (ocultos.length) recortes.push(`${w}px ${r}: ${ocultos.slice(0, 3).join(" | ")}${ocultos.length > 3 ? ` (+${ocultos.length - 3})` : ""}`);
     }
     await t.close();
   }
   ok(problemas.length === 0, problemas.length ? `desbordes: ${problemas.join(", ")}` : `sin desbordes en ${RUTAS.length} pantallas × 8 anchos`);
+  ok(recortes.length === 0, recortes.length ? `botones recortados: ${recortes.slice(0, 8).join(" · ")}` : `ningún botón ni enlace queda recortado en ${RUTAS.length} pantallas × 8 anchos`);
 }
 
 async function controles(b, errores) {
@@ -552,7 +575,7 @@ async function proyectos(b, errores) {
   await clic(p, "Instalación de cámara IP");
   await clic(p, "Continuar con 1");
   await clic(p, "Omitir");
-  await clic(p, String(new Date().getFullYear()));
+  await clic(p, String(new Date(Date.now() + 15 * 864e5).getFullYear())); // vencimiento sugerido: hoy + 15 días (en diciembre cae en el año siguiente)
   await clic(p, "Contado contra entrega");
   await clic(p, "Inmediato");
   await clic(p, "12 meses");
@@ -1962,7 +1985,7 @@ async function comercial(b, errores) {
   await clic(p, "Instalación de cámara IP");
   await clic(p, "Continuar con 1");
   await clic(p, "Omitir");
-  await clic(p, String(new Date().getFullYear()));
+  await clic(p, String(new Date(Date.now() + 15 * 864e5).getFullYear())); // vencimiento sugerido: hoy + 15 días (en diciembre cae en el año siguiente)
   await clic(p, "Contado contra entrega");
   await clic(p, "Inmediato");
   await clic(p, "12 meses");

@@ -3433,6 +3433,7 @@ async function requerimiento(b, errores) {
   await clic(p, "Enviar", "form button");
   await clic(p, "Omitir");
   await clic(p, "Omitir");
+  await clic(p, "Continuar sin anexar");
   await clic(p, "Firmar ahora");
   await firmar(p);
   await clic(p, "Continuar");
@@ -4329,6 +4330,131 @@ async function calendario(b, errores) {
   await p.close();
 }
 
+async function plano(b, errores) {
+  console.log("\n— Plano de instalación: el técnico lo dibuja en el requerimiento y pasa a la cotización");
+  const p = await nuevaPagina(b, errores);
+  p.setDefaultNavigationTimeout(120000);
+  await p.setViewport({ width: 1440, height: 900 });
+  await p.goto(`${BASE}/acceso?modo=demo`, { waitUntil: "networkidle0" });
+  await p.evaluate(() => localStorage.clear());
+  await p.reload({ waitUntil: "networkidle0" });
+  const leer = (id) => p.evaluate((k, i) => JSON.parse(localStorage.getItem(k)).documentos.find((d) => d.id === i), CLAVE, id);
+  const lienzo = () => p.evaluate(() => {
+    const r = document.querySelector("[data-plano-lienzo]").getBoundingClientRect();
+    return { x: r.left, y: r.top, w: r.width, h: r.height };
+  });
+  const tocar = async (fx, fy) => {
+    const r = await lienzo();
+    await p.mouse.click(r.x + r.w * fx, r.y + r.h * fy);
+    await sleep(150);
+  };
+  const centro = (sel) => p.evaluate((s) => {
+    const r = document.querySelector(s).getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }, sel);
+  const marcadores = () => p.$$eval("[data-plano-marcador]", (e) => e.map((x) => x.getAttribute("data-plano-marcador")));
+
+  // 1. Técnico: requerimiento por el asistente hasta el paso del plano
+  await clic(p, "Técnico de campo");
+  await p.waitForFunction(() => location.pathname.startsWith("/app"));
+  await sleep(800);
+  await p.goto(`${BASE}/app/nuevo/requerimiento`, { waitUntil: "networkidle0" });
+  await sleep(900);
+  await clic(p, "Ladrillera Arcillas del Caribe");
+  await clic(p, "PRY-001-26");
+  await formatoSugerido(p);
+  await clic(p, "Área de hornos");
+  await clic(p, "Materiales para ampliación de CCTV");
+  await clic(p, "Instalación de cámara IP");
+  await clic(p, "Continuar con 1");
+  await clic(p, "Enviar", "form button");
+  await clic(p, "Omitir");
+  await clic(p, "Omitir");
+  ok(await p.evaluate(() => !!document.querySelector("[data-paso-dibujar-plano]")), "el asistente ofrece «Dibujar plano de instalación»");
+
+  // 2. Editor: foto del plano, dos cámaras, el grabador y un cable que se engancha a los equipos
+  await p.click("[data-paso-dibujar-plano]");
+  await p.waitForSelector("[data-plano-foto]");
+  const entrada = await p.$("[data-plano-foto]");
+  await entrada.uploadFile(path.join(__dirname, "fixtures/plano.png"));
+  await p.waitForSelector("[data-plano-lienzo]", { timeout: 15000 });
+  await sleep(500);
+  await p.click('[data-plano-equipo="domo"]');
+  await tocar(0.1, 0.12);
+  await tocar(0.45, 0.12);
+  await p.click('[data-plano-equipo="grabador"]');
+  await tocar(0.85, 0.85);
+  ok(JSON.stringify(await marcadores()) === JSON.stringify(["C1", "C2", "G1"]), "coloca las cámaras C1 y C2 y el grabador G1 con su etiqueta");
+  await p.click('[data-plano-cable="utp"]');
+  let c = await centro('[data-plano-marcador="G1"] path');
+  await p.mouse.click(c.x, c.y);
+  await sleep(150);
+  await tocar(0.85, 0.12);
+  c = await centro('[data-plano-marcador="C2"] path');
+  await p.mouse.click(c.x, c.y);
+  await sleep(150);
+  ok((await p.evaluate(() => document.querySelector("[data-plano-panel]")?.innerText ?? "")).includes("3 puntos"), "el cable se engancha al tocar los equipos (3 puntos)");
+  await p.click("[data-plano-terminar]");
+  await sleep(200);
+  await p.type("[data-plano-escala]", "28");
+  await sleep(200);
+  const leyendaTxt = await p.evaluate(() => document.querySelector("[data-plano-leyenda]").innerText.replace(/\s+/g, " "));
+  ok(/Cámara domo × 2/.test(leyendaTxt) && /Grabador DVR\/NVR × 1/.test(leyendaTxt) && /Cable UTP ≈ \d+ m/.test(leyendaTxt), `la leyenda cuenta equipos y metros de cable (${leyendaTxt})`);
+  // Deshacer y rehacer
+  await p.click('[aria-label="Deshacer"]');
+  await sleep(150);
+  ok((await p.evaluate(() => document.querySelector("[data-plano-escala]").value)) === "2", "«Deshacer» revierte el último cambio");
+  await p.focus("[data-plano-escala]");
+  await p.keyboard.down("Control");
+  await p.keyboard.press("a");
+  await p.keyboard.up("Control");
+  await p.keyboard.type("28");
+  await p.click("[data-plano-guardar]");
+  await p.waitForFunction(() => !document.querySelector("[data-editor-plano]"), { timeout: 15000 });
+  await sleep(300);
+  ok((await p.evaluate(() => document.querySelector("[data-paso-anexos]")?.innerText ?? "")).includes("Plano de instalación.jpg"), "el plano queda en el paso como «Plano de instalación.jpg»");
+  await clic(p, "Continuar con 1 anexo(s)");
+  await clic(p, "Firmar ahora");
+  await firmar(p);
+  await clic(p, "Continuar");
+  await sleep(300);
+  await clic(p, "Enviar a revisión");
+  await p.waitForFunction(() => location.pathname.includes("/app/documentos/ver"), { timeout: 15000 });
+  await sleep(700);
+  const id = new URL(p.url()).searchParams.get("id");
+  const req = await leer(id);
+  const an = req?.datos.anexos?.[0];
+  ok(an && an.mime === "image/jpeg" && an.src.startsWith("data:image/jpeg") && an.plano?.equipos.length === 3 && an.plano.metrosAncho === 28, `el requerimiento enviado guarda la imagen del plano y su dibujo (${JSON.stringify(an && { mime: an.mime, src: an.src.slice(0, 22), equipos: an.plano?.equipos.length, m: an.plano?.metrosAncho })})`);
+  ok(an?.plano?.cables[0]?.puntos[0]?.equipoId && an.plano.cables[0].puntos[2]?.equipoId, "los extremos del cable quedan amarrados al grabador y a la cámara");
+  ok((await p.evaluate(() => document.querySelector("main").innerText)).includes("Plano de instalación.jpg"), "el detalle del requerimiento muestra el plano anexo");
+
+  // 3. Administración: lo convierte y el plano llega a la cotización; lo vuelve a editar
+  await comoUsuario(p, "u-adm");
+  await p.goto(`${BASE}/app/documentos/ver?id=${id}`, { waitUntil: "networkidle0" });
+  await sleep(600);
+  await clic(p, "Convertir a cotización");
+  await p.waitForFunction(() => location.pathname.includes("/app/nuevo/cotizacion"), { timeout: 15000 });
+  await sleep(900);
+  ok((await p.evaluate(() => document.querySelector("[data-editor-anexos]")?.innerText ?? "")).includes("Plano de instalación.jpg"), "la cotización convertida trae el plano del técnico");
+  await p.click("[data-editar-plano]");
+  await p.waitForSelector("[data-plano-lienzo]", { timeout: 15000 });
+  await sleep(500);
+  ok(JSON.stringify(await marcadores()) === JSON.stringify(["C1", "C2", "G1"]), "«Editar» abre el plano con su dibujo");
+  await p.evaluate(() => [...document.querySelectorAll("[role=toolbar] button")].find((x) => x.textContent.includes("Mover")).click());
+  c = await centro('[data-plano-marcador="G1"] path');
+  await p.mouse.move(c.x, c.y);
+  await p.mouse.down();
+  await p.mouse.move(c.x - 60, c.y - 40, { steps: 6 });
+  await p.mouse.up();
+  await sleep(300);
+  ok(JSON.stringify(await marcadores()) === JSON.stringify(["C1", "C2", "G1"]), "arrastrar un equipo no coloca otro");
+  await p.click("[data-plano-guardar]");
+  await p.waitForFunction(() => !document.querySelector("[data-editor-plano]"), { timeout: 15000 });
+  await sleep(300);
+  ok((await p.evaluate(() => document.querySelectorAll("[data-editor-anexos] li").length)) === 1, "editarlo reemplaza el plano (no lo duplica)");
+  await p.close();
+}
+
 (async () => {
   const b = await puppeteer.launch({ executablePath: chrome(), headless: true, args: ["--no-sandbox", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream=device-count=2"] });
   const errores = [];
@@ -4359,6 +4485,7 @@ async function calendario(b, errores) {
     if (!SOLO || SOLO === "acta") await acta(b, errores);
     if (!SOLO || SOLO === "exportar") await exportar(b, errores);
     if (!SOLO || SOLO === "calendario") await calendario(b, errores);
+    if (!SOLO || SOLO === "plano") await plano(b, errores);
   } catch (e) {
     ok(false, `error: ${e.message}`);
   } finally {

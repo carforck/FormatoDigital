@@ -6,6 +6,10 @@
  * como atendido. Interno: el cliente no lo ve. Código del formato por confirmar con SOTEC.
  */
 
+import { createElement } from "react";
+
+import { PasoAnexos } from "@/components/docs/PasoAnexos";
+import type { Anexo } from "@/nucleo/anexos";
 import type { ModuloDocumento } from "@/modulos/contrato";
 import { CATALOGO_SERVICIOS } from "@/modulos/cotizaciones/catalogo";
 
@@ -83,11 +87,25 @@ export const moduloRequerimientos: ModuloDocumento<DatosRequerimiento> = {
       },
       { id: "fechaRequerida", tipo: "fecha", resaltar: "fechaRequerida", opcional: true, pregunta: "¿Para cuándo se necesita?", sugerencias: [hoy] },
       { id: "observaciones", tipo: "textarea", resaltar: "observaciones", opcional: true, pregunta: "¿Observaciones?", sugerencias: ["Urgente: el cliente necesita el servicio esta semana.", "Coordinar el acceso al sitio con el contacto del cliente."] },
+      {
+        // Plano de instalación (pedido de Magno): el técnico marca sobre la foto del plano dónde van
+        // las cámaras, los equipos y los cables; al convertirlo en cotización el plano pasa con ella
+        id: "anexos",
+        tipo: "componente",
+        opcional: true,
+        pregunta: "¿Dibujamos el plano de instalación o anexamos algún documento?",
+        ayuda: "Sobre la foto del plano marcas dónde van las cámaras, los equipos y los cables. Al convertirlo en cotización, el plano pasa a la cotización.",
+        render: (avanzar) => createElement(PasoAnexos, { actuales: datos.anexos ?? [], avanzar, titulo: datos.cliente || undefined }),
+      },
       { id: "firmaSolicitante", tipo: "firma", resaltar: "firmaSolicitante", pregunta: "Firma de quien solicita." },
     ];
   },
 
   aplicar: (id, v, datos, extras) => {
+    if (id === "anexos") {
+      const nuevos = v as Anexo[];
+      return { cambio: nuevos.length ? { anexos: [...(datos.anexos ?? []), ...nuevos] } : {}, mensaje: nuevos.length ? `Anexé ${nuevos.length} documento(s).` : undefined };
+    }
     const catalogo = [...CATALOGO_SERVICIOS, ...(extras?.serviciosPropios ?? [])];
     if (id === "servicios") {
       const items = itemsMarcadosRq(datos.items, v as string[], catalogo.map((s) => s.descripcion), catalogo);

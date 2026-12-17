@@ -1119,10 +1119,11 @@ function DatosProvider({ children, modo, cambiarModo }: { children: React.ReactN
             if (!autor || !puedeEditarDoc(autor, existente)) return prev;
             // La variante de formato se recalcula mientras es borrador (el generador la resuelve por proyecto o cliente)
             // Anexos: la edición conserva los guardados (se quitan con «Quitar» en el detalle) y suma los
-            // nuevos del paso «Documentos anexos»; un borrador del asistente sin los últimos no los borra
+            // nuevos del paso «Documentos anexos»; un borrador del asistente sin los últimos no los borra.
+            // Un anexo con el mismo id viene editado (el plano de instalación se vuelve a dibujar): manda el nuevo.
             const guardados = anexosDe(existente);
             const delAsistente = anexosDe(doc);
-            const datosEditados = guardados.length || delAsistente.length ? { ...doc.datos, anexos: [...guardados, ...delAsistente.filter((a) => !guardados.some((g) => g.id === a.id))].slice(0, MAX_ANEXOS) } : doc.datos;
+            const datosEditados = guardados.length || delAsistente.length ? { ...doc.datos, anexos: [...guardados.map((g) => delAsistente.find((a) => a.id === g.id) ?? g), ...delAsistente.filter((a) => !guardados.some((g) => g.id === a.id))].slice(0, MAX_ANEXOS) } : doc.datos;
             const dir0 = conDirectorio(prev, { ...existente, datos: datosEditados, clienteId: doc.clienteId, proyectoId: doc.proyectoId || undefined, variante: doc.variante ?? existente.variante, actualizado: ahora() } as Documento);
             // Proyecto nuevo del generador: después del directorio (su cliente ya está resuelto)
             const pry = conProyectoNuevo({ ...prev, clientes: dir0.clientes, auditoria: dir0.auditoria }, dir0.doc, opciones?.proyectoNuevo);

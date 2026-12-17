@@ -957,6 +957,7 @@ export function Generador({ tipo, existente, proyectoInicial, clienteInicial, eq
               anexos={anexosDe(doc)}
               guardados={new Set(anexosDe(demo.documentos.find((x) => x.id === doc.id) ?? { datos: {} }).map((x) => x.id))}
               onCambiar={(anexos) => setDoc((d) => ({ ...d, datos: { ...d.datos, anexos } }) as Documento)}
+              titulo={clienteSel?.nombre || (doc.datos as { cliente?: string }).cliente || undefined}
             />
           )}
           <p className="text-xs text-slate-500 print:hidden">Clic sobre cualquier campo del formato para editarlo. Los campos resaltados en verde son los que el asistente está preguntando.</p>

@@ -55,6 +55,7 @@ export function cotizacionDesdeRequerimiento(
   o: { hoy: string; vendedor: string; cliente?: Cliente; proyecto?: Proyecto; catalogo?: ServicioCatalogo[] },
 ): Conversion {
   const c = o.cliente;
+  const planos = (req.anexos ?? []).filter((a) => a.plano);
   const items = req.items.filter((i) => i.descripcion.trim()).map((i) => itemCotizacionDe(i, o.catalogo ?? CATALOGO_SERVICIOS));
   const sitio = req.sitio.trim();
   const base = req.asunto.trim() || (o.proyecto ? o.proyecto.nombre : "");
@@ -72,6 +73,8 @@ export function cotizacionDesdeRequerimiento(
     aceptaCargo: c?.cargo ?? "",
     asunto,
     items,
+    // El plano de instalación que dibujó el técnico pasa a la cotización (los demás anexos del requerimiento son internos)
+    ...(planos.length ? { anexos: planos } : {}),
   };
   const conPrecio = items.filter((i) => i.precioUnitario > 0).length;
   return { datos, conPrecio, sinPrecio: items.length - conPrecio };

@@ -1,3 +1,4 @@
+import type { Anexo } from "@/nucleo/anexos";
 /**
  * Requerimiento (pedido de Magno): el técnico pide los ítems (materiales, equipos o
  * servicios) que necesita un cliente o proyecto, con la misma tabla de la cotización
@@ -41,4 +42,6 @@ export interface DatosRequerimiento {
   solicitante: string;
   cargo: string;
   firmaSolicitante: string;
+  /** Documentos anexos y el plano de instalación (@/nucleo/anexos); el plano pasa a la cotización al convertirlo. */
+  anexos?: Anexo[];
 }

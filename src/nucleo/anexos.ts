@@ -7,6 +7,7 @@
  * bucket privado «archivos» (0004_storage) si los anexos se pasan a Storage.
  * Funciones puras: tests/unit/anexos.test.ts.
  */
+import type { Plano } from "@/nucleo/plano";
 import type { TipoDoc } from "@/nucleo/tipos";
 
 export interface Anexo {
@@ -22,10 +23,12 @@ export interface Anexo {
   /** Fecha y hora ISO en que se anexó, y quién. */
   fecha: string;
   porId: string;
+  /** Plano de instalación dibujado en la app (@/nucleo/plano): `src` es su imagen y esto, el dibujo para volver a editarlo. */
+  plano?: Plano;
 }
 
 /** Formatos que admiten anexos. */
-export const TIPOS_CON_ANEXOS: TipoDoc[] = ["reporte", "cotizacion"];
+export const TIPOS_CON_ANEXOS: TipoDoc[] = ["reporte", "cotizacion", "requerimiento"];
 export const admiteAnexos = (t: TipoDoc) => TIPOS_CON_ANEXOS.includes(t);
 
 /** Máximo de anexos por documento y de tamaño por archivo (se guardan con el documento). */

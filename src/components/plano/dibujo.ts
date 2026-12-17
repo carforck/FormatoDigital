@@ -7,8 +7,10 @@
  */
 import { leyenda, tipoCable, tipoEquipo, type EquipoPlano, type Plano, type Punto } from "@/nucleo/plano";
 
+import { ICONOS_EQUIPO } from "./iconos";
+
 export const medidas = (u: number) => ({
-  radio: 11 * u,
+  radio: 15 * u,
   borde: 2.5 * u,
   letra: 11 * u,
   cable: 3.5 * u,
@@ -16,6 +18,19 @@ export const medidas = (u: number) => ({
   asa: 7 * u,
   toque: 18 * u,
 });
+
+/** Ícono del equipo (trazo de 24×24) y cómo ubicarlo dentro del círculo de radio r centrado en (cx, cy). */
+export function icono(tipo: string, cx: number, cy: number, r: number): { d: string; x: number; y: number; escala: number } {
+  const lado = r * 1.3;
+  return { d: ICONOS_EQUIPO[tipo] ?? "", x: cx - lado / 2, y: cy - lado / 2, escala: lado / 24 };
+}
+
+/** Pastilla de la etiqueta (C1, G1…): arriba a la derecha del marcador. */
+export function pastilla(etiqueta: string, cx: number, cy: number, r: number, u: number) {
+  const alto = 15 * u;
+  const ancho = (etiqueta.length * 6.6 + 9) * u;
+  return { x: cx + r * 0.55, y: cy - r - alto * 0.55, ancho, alto, letra: 10 * u };
+}
 
 /** Trazo SVG de la forma de un marcador centrada en (cx, cy). */
 export function trazoForma(forma: string, cx: number, cy: number, r: number): string {
@@ -57,6 +72,29 @@ function cargarImagen(src: string): Promise<HTMLImageElement> {
     i.onerror = () => mal(new Error("No se pudo abrir la imagen del plano"));
     i.src = src;
   });
+}
+
+/** Marcador en el canvas: círculo de color con borde blanco y el ícono del equipo en blanco. */
+function dibujarMarcador(c: CanvasRenderingContext2D, tipo: string, color: string, cx: number, cy: number, r: number, borde: number) {
+  c.beginPath();
+  c.arc(cx, cy, r, 0, Math.PI * 2);
+  c.fillStyle = color;
+  c.fill();
+  c.strokeStyle = "#fff";
+  c.lineWidth = borde;
+  c.stroke();
+  const ic = icono(tipo, cx, cy, r);
+  if (!ic.d) return;
+  c.save();
+  c.translate(ic.x, ic.y);
+  c.scale(ic.escala, ic.escala);
+  c.strokeStyle = "#fff";
+  c.lineWidth = 2.2;
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  c.setLineDash([]);
+  c.stroke(new Path2D(ic.d));
+  c.restore();
 }
 
 /**
@@ -116,7 +154,7 @@ export async function exportarPlano(plano: Plano, o: { titulo?: string; pie?: st
     c.globalAlpha = 1;
   }
 
-  // Equipos y etiquetas
+  // Equipos: círculo del color del tipo con su ícono en blanco y la etiqueta en una pastilla
   c.textAlign = "center";
   c.textBaseline = "middle";
   for (const e of plano.equipos) {
@@ -124,15 +162,18 @@ export async function exportarPlano(plano: Plano, o: { titulo?: string; pie?: st
     if (!t) continue;
     const cx = e.x * W;
     const cy = e.y * H;
-    const p = new Path2D(trazoForma(t.forma, cx, cy, m.radio));
-    c.fillStyle = t.color;
-    c.fill(p);
+    dibujarMarcador(c, e.tipo, t.color, cx, cy, m.radio, m.borde);
+    const pl = pastilla(e.etiqueta, cx, cy, m.radio, u);
+    c.fillStyle = "#0f172a";
+    c.beginPath();
+    c.roundRect(pl.x, pl.y, pl.ancho, pl.alto, pl.alto / 2);
+    c.fill();
     c.strokeStyle = "#fff";
-    c.lineWidth = m.borde;
-    c.stroke(p);
+    c.lineWidth = 1.5 * u;
+    c.stroke();
     c.fillStyle = "#fff";
-    c.font = `700 ${m.letra * (e.etiqueta.length > 2 ? 0.72 : 0.9)}px system-ui, sans-serif`;
-    c.fillText(e.etiqueta, cx, cy + (t.forma === "triangulo" ? m.radio * 0.2 : 0));
+    c.font = `700 ${pl.letra}px system-ui, sans-serif`;
+    c.fillText(e.etiqueta, pl.x + pl.ancho / 2, pl.y + pl.alto / 2 + 0.5 * u);
     if (e.nota) {
       c.font = `600 ${m.letra}px system-ui, sans-serif`;
       const ancho = c.measureText(e.nota).width + 10 * u;
@@ -165,8 +206,7 @@ export async function exportarPlano(plano: Plano, o: { titulo?: string; pie?: st
     const y = y0 + 52 * u + Math.floor(i / columnas) * filaAlto;
     if (f.tipo === "equipo") {
       const t = tipoEquipo(f.clave)!;
-      c.fillStyle = t.color;
-      c.fill(new Path2D(trazoForma(t.forma, x + 8 * u, y, 7 * u)));
+      dibujarMarcador(c, t.clave, t.color, x + 9 * u, y, 9 * u, 1.2 * u);
     } else {
       const t = tipoCable(f.clave)!;
       c.strokeStyle = t.color;

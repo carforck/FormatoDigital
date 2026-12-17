@@ -34,7 +34,7 @@ import {
 } from "@/nucleo/plano";
 import { cn } from "@/lib/utils";
 
-import { asaGiro, cono, exportarPlano, medidas, trazoCable, trazoForma } from "./dibujo";
+import { asaGiro, cono, exportarPlano, icono, medidas, pastilla, trazoCable } from "./dibujo";
 
 type Modo = { k: "mover" } | { k: "equipo"; tipo: string } | { k: "cable"; tipo: string };
 type Seleccion = { k: "equipo"; id: string } | { k: "cable"; id: string } | null;
@@ -370,9 +370,7 @@ export function EditorPlano({ inicial, titulo, onGuardar, onCerrar }: { inicial?
                       aria-pressed={modo.k === "equipo" && modo.tipo === t.clave}
                       data-plano-equipo={t.clave}
                     >
-                      <svg viewBox="-12 -12 24 24" className="h-4 w-4 shrink-0" aria-hidden>
-                        <path d={trazoForma(t.forma, 0, 0, 8)} fill={t.color} stroke="#fff" strokeWidth={2} />
-                      </svg>
+                      <IconoEquipo tipo={t.clave} color={t.color} className="h-6 w-6 shrink-0" />
                       <span className="whitespace-nowrap">{t.nombre}</span>
                     </button>
                   ))}
@@ -483,12 +481,14 @@ export function EditorPlano({ inicial, titulo, onGuardar, onCerrar }: { inicial?
                       return (
                         <g key={e.id} data-plano-marcador={e.etiqueta}>
                           {activo && <circle cx={cx} cy={cy} r={m.radio + 5 * u} fill="none" stroke="#0f172a" strokeWidth={2 * u} strokeDasharray={`${4 * u} ${3 * u}`} />}
-                          <path
-                            d={trazoForma(t.forma, cx, cy, m.radio)}
+                          <circle
+                            cx={cx}
+                            cy={cy}
+                            r={m.radio}
                             fill={t.color}
                             stroke="#fff"
                             strokeWidth={m.borde}
-                            style={{ cursor: "grab", touchAction: "none" }}
+                            style={{ cursor: modo.k === "cable" ? "copy" : "grab", touchAction: "none" }}
                             onPointerDown={(ev) => {
                               // Trazando un cable, el equipo no se arrastra: el toque engancha el cable en él
                               if (modo.k !== "cable") empezarArrastre(ev, { k: "mover", id: e.id, movido: false });
@@ -498,9 +498,19 @@ export function EditorPlano({ inicial, titulo, onGuardar, onCerrar }: { inicial?
                               if (modo.k === "cable") setEnCurso((c) => [...(c ?? []), { x: e.x, y: e.y, equipoId: e.id }]);
                             }}
                           />
-                          <text x={cx} y={cy + (t.forma === "triangulo" ? m.radio * 0.2 : 0)} textAnchor="middle" dominantBaseline="central" fontSize={m.letra * (e.etiqueta.length > 2 ? 0.72 : 0.9)} fontWeight={700} fill="#fff" pointerEvents="none">
-                            {e.etiqueta}
-                          </text>
+                          {(() => {
+                            const ic = icono(e.tipo, cx, cy, m.radio);
+                            const pl = pastilla(e.etiqueta, cx, cy, m.radio, u);
+                            return (
+                              <g pointerEvents="none">
+                                <path d={ic.d} transform={`translate(${ic.x} ${ic.y}) scale(${ic.escala})`} fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+                                <rect x={pl.x} y={pl.y} width={pl.ancho} height={pl.alto} rx={pl.alto / 2} fill="#0f172a" stroke="#fff" strokeWidth={1.5 * u} />
+                                <text x={pl.x + pl.ancho / 2} y={pl.y + pl.alto / 2 + 0.5 * u} textAnchor="middle" dominantBaseline="central" fontSize={pl.letra} fontWeight={700} fill="#fff">
+                                  {e.etiqueta}
+                                </text>
+                              </g>
+                            );
+                          })()}
                           {e.nota && (
                             <text x={cx} y={cy + m.radio + 12 * u} textAnchor="middle" dominantBaseline="central" fontSize={m.letra} fontWeight={600} fill="#0f172a" stroke="#fff" strokeWidth={3 * u} paintOrder="stroke" pointerEvents="none">
                               {e.nota}
@@ -561,9 +571,8 @@ export function EditorPlano({ inicial, titulo, onGuardar, onCerrar }: { inicial?
                 ) : eqSel ? (
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
-                      <span className="rounded px-1.5 py-0.5 text-xs font-bold text-white" style={{ background: tipoEquipo(eqSel.tipo)?.color }}>
-                        {eqSel.etiqueta}
-                      </span>
+                      <IconoEquipo tipo={eqSel.tipo} color={tipoEquipo(eqSel.tipo)?.color ?? "#0f172a"} className="h-7 w-7 shrink-0" />
+                      <span className="rounded bg-slate-900 px-1.5 py-0.5 text-xs font-bold text-white">{eqSel.etiqueta}</span>
                       <span className="flex-1 truncate text-sm font-medium">{tipoEquipo(eqSel.tipo)?.nombre}</span>
                       <Button type="button" variant="ghost" size="sm" className="text-red-700 hover:bg-red-50" onClick={borrarSeleccion} data-plano-borrar>
                         <Trash2 className="h-4 w-4" /> Borrar
@@ -643,6 +652,17 @@ export function EditorPlano({ inicial, titulo, onGuardar, onCerrar }: { inicial?
   );
 }
 
+/** Ícono del equipo en su círculo de color (paleta, leyenda y panel). */
+function IconoEquipo({ tipo, color, className }: { tipo: string; color: string; className?: string }) {
+  const ic = icono(tipo, 12, 12, 10.5);
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden>
+      <circle cx={12} cy={12} r={11} fill={color} />
+      <path d={ic.d} transform={`translate(${ic.x} ${ic.y}) scale(${ic.escala})`} fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function Leyenda({ filas }: { filas: ReturnType<typeof leyenda> }) {
   return (
     <div data-plano-leyenda>
@@ -651,7 +671,13 @@ function Leyenda({ filas }: { filas: ReturnType<typeof leyenda> }) {
         <ul className="mt-1 space-y-1">
           {filas.map((f) => (
             <li key={f.clave} className="flex items-center gap-2 text-xs text-slate-700">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: f.color }} aria-hidden />
+              {f.tipo === "equipo" ? (
+                <IconoEquipo tipo={f.clave} color={f.color} className="h-5 w-5 shrink-0" />
+              ) : (
+                <svg viewBox="0 0 20 8" className="h-3 w-5 shrink-0" aria-hidden>
+                  <line x1="1" y1="4" x2="19" y2="4" stroke={f.color} strokeWidth="3" strokeDasharray={tipoCable(f.clave)?.punteado ? "4 3" : undefined} strokeLinecap="round" />
+                </svg>
+              )}
               <span className="flex-1">{f.nombre}</span>
               <span className="font-medium tabular-nums">{f.tipo === "equipo" ? `× ${f.cantidad}` : f.metros !== undefined ? `≈ ${f.metros} m` : `${f.cantidad} tramo${f.cantidad === 1 ? "" : "s"}`}</span>
             </li>

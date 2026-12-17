@@ -16,6 +16,9 @@ import {
   varianteDe,
   varianteDeTipoProyecto,
   varianteParaTipo,
+  usarMarcasFicticias,
+  marcasFicticias,
+  nombreDueño,
 } from "../../src/nucleo/variantes";
 import type { InfoFormato } from "../../src/modulos/contrato";
 
@@ -119,6 +122,19 @@ igual("cliente con formato por defecto La Clay en un reporte → su nombre o SOT
 const fl = formatoEnVariante({ ...base, codigo: "FO-GSST-?? por confirmar", nombre: "Registro de entrega de elementos de protección personal" }, "epp", "laclay");
 igual("LA CLAY: control documental (código en blanco, versión 0)", [fl.nombre, fl.codigo, fl.version, fl.fecha], ["Matriz Entrega de EPP's", "", "0", "5/05/2026"]);
 igual("LA CLAY sigue la serie EPP", serieConsecutivo("epp", "laclay", "2026"), "epp-2026");
+
+// ── Demo pública: marcas, NIT, sedes y códigos inventados; el modo empresa no cambia
+igual("sin demo, marcas reales", [marcasFicticias(), varianteDe("fortox").marca, nombreDueño("acta")], [false, "FORTOX", "Fortox"]);
+usarMarcasFicticias(true);
+const demoTexto = JSON.stringify([VARIANTES, TIPOS_PROYECTO_BASE]);
+igual("demo: ninguna marca ni dato real", ["Fortox", "FORTOX", "Sevin", "SEVIN", "Clay", "CLAY", "860.046", "7477878", "Supervigilancia", "7PA/", "GSE-FO", "logo.png"].filter((t) => demoTexto.includes(t)), []);
+igual("demo: marcas ficticias", [marcasFicticias(), varianteDe("fortox").marca, varianteDe("sevin").etiqueta, varianteDe("laclay").etiqueta, nombreDueño("acta")], [true, "VIGÍA", "Servicios Órbita", "Ladrillera Del Norte", "Vigía"]);
+igual("demo: mismas claves y hojas", VARIANTES.map((v) => `${v.clave}:${v.hoja ?? ""}`), ["sotec:", "fortox:fortox", "sevin:sevin", "laclay:laclay"]);
+igual("demo: el tipo de proyecto ficticio elige la variante", resolverVariante({ tipo: "reporte", proyecto: { tipo: "Servicios Vigía" }, config }), "fortox");
+igual("demo: el nombre del cliente ficticio elige la variante", [varianteDeNombreCliente("Órbita Ltda."), varianteDeNombreCliente("Sevin Ltda.")], ["sevin", undefined]);
+igual("demo: códigos de formato ficticios", [formatoEnVariante(base, "reporte", "fortox").codigo, formatoEnVariante(base, "acta", "fortox").codigo, formatoEnVariante(base, "reporte", "sevin").codigo], ["VG-MS-15", "VG-AE-13", "OR-FO-03"]);
+usarMarcasFicticias(false);
+igual("de vuelta al modo empresa, las reales", [marcasFicticias(), varianteDe("fortox").nit, TIPOS_PROYECTO_BASE[1].nombre, formatoEnVariante(base, "reporte", "fortox").codigo], [false, "860.046.201-2", "Servicios Fortox", "7PA/F1-15"]);
 
 console.log(fallos ? `\n${fallos} de ${casos} casos fallaron` : `✓ variantes: ${casos} casos`);
 process.exit(fallos ? 1 : 0);

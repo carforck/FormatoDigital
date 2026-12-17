@@ -57,16 +57,6 @@ export const CONTROL_INTERNO: [string, string][] = [
   ["Facturación del Cliente", "Auxiliar de Facturación"],
   ["Creación de carpeta del Cliente en Monitoreo", "Operador de Medios Tecnológicos"],
 ];
-/** Sedes de Fortox del pie de la hoja 1 (tal cual el PDF). */
-export const SEDES_FORTOX: [string, string][] = [
-  ["Bogotá", "(1) 7477878"],
-  ["Cali", "(2) 4874747"],
-  ["Medellín", "(4) 6048718"],
-  ["Pereira", "(6) 3401290"],
-  ["Buenaventura", "(2) 2978607"],
-  ["Barranquilla", "(5) 3854969"],
-  ["Bucaramanga", "(7) 6976753"],
-];
 
 /** Acta en blanco con la fecha dada (el módulo pone el técnico). */
 export function actaVacia(fecha: string): DatosActa {

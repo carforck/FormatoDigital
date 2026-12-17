@@ -49,10 +49,10 @@ import { Avatar } from "@/components/ui/corporativo";
 import { useSeguirEdicion } from "@/components/ui/volver";
 import { asset, rutaActividad, rutaCuenta, rutaDoc } from "@/nucleo/rutas";
 import { ETIQUETA_ROL } from "@/nucleo/catalogos";
-import { TIPOS_DOC, rutaNuevo } from "@/modulos/registro";
+import { TIPOS_DOC, formatoDe, rutaNuevo } from "@/modulos/registro";
 import { puede, puedeCrearTipo, type Accion } from "@/nucleo/permisos";
 import type { TipoDoc } from "@/nucleo/tipos";
-import { nombreTipo } from "@/nucleo/variantes";
+import { formatoEnVariante, nombreDueño, nombreTipo } from "@/nucleo/variantes";
 import { useDemo } from "@/nucleo/datos/DemoProvider";
 import { BotonInstalar } from "@/components/pwa/BotonInstalar";
 import { MarcaControlOne } from "@/components/marca/MarcaControlOne";
@@ -713,7 +713,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 { tipo: "cotizacion", t: "Cotización", d: "Propuesta económica al cliente, con aceptación firmada", icon: FileSignature },
                 { tipo: "epp", t: "Entrega de EPP", d: "Elementos de protección entregados, con la firma del trabajador", icon: ShieldCheck },
                 { tipo: "requerimiento", t: "Requerimiento", d: "Ítems que necesita el cliente; la administración lo convierte en cotización", icon: ClipboardList },
-                { tipo: "acta", t: nombreTipo("acta", "Acta de entrega"), d: "7PA/F1-13 · formato de Fortox: programación y entrega del sistema de seguridad", icon: FileKey },
+                { tipo: "acta", t: nombreTipo("acta", "Acta de entrega"), d: `${formatoEnVariante(formatoDe("acta"), "acta").codigo} · formato de ${nombreDueño("acta")}: programación y entrega del sistema de seguridad`, icon: FileKey },
               ] as { tipo: TipoDoc; t: string; d: string; icon: typeof FileText }[]
             )
               .filter((o) => puedeCrearTipo(usuario.rol, o.tipo))

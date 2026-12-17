@@ -47,7 +47,7 @@ import type { Actividad, BorradorActividad, EstadoActividad } from "@/modulos/ac
 import { COTIZACION_ELIMINADA, CONVERTIDO_EN } from "@/modulos/requerimientos/conversion";
 import { planCliente, planProyectoNuevo, type ProyectoPendiente } from "@/nucleo/clientes";
 import { normalizarServicio, validarServicio } from "@/nucleo/servicios";
-import { TIPO_PROYECTO_BASE, prefijoVariante, serieConsecutivo, type TipoProyecto } from "@/nucleo/variantes";
+import { TIPO_PROYECTO_BASE, prefijoVariante, serieConsecutivo, usarMarcasFicticias, type TipoProyecto } from "@/nucleo/variantes";
 import { buscarOpcion, comparable, limpiarOpcion } from "@/nucleo/opciones";
 import { MAX_ANEXOS, anexosDe, type Anexo } from "@/nucleo/anexos";
 import { CORRIGIO_EN_REVISION, puede, puedeAnexar, puedeConvertirRequerimiento, puedeCrearTipo, puedeEditarDoc, puedeFirmaClienteEnSitio, puedeRetirarDoc, puedeUsarTipo, puedeVerCuenta, puedeVerDoc, puedeVerProyecto } from "@/nucleo/permisos";
@@ -86,7 +86,7 @@ import {
 import { actualizarActividadEmpresa, crearActividadEmpresa, eliminarActividadEmpresa, listarActividades, listarTecnicosEmpresa } from "@/nucleo/datos/actividades-empresa";
 
 // Subir la versión al cambiar la semilla: los navegadores cargan los datos nuevos
-const KEY = "sotec-demo-v12";
+const KEY = "sotec-demo-v13";
 /** Evento del historial cuando la firma del cliente en sitio se anula al salir de revisión (igual en 0013). */
 const CERRADO_EN_SITIO = "Cerrado con la firma del cliente en sitio";
 export const FIRMA_ANULADA = "Se anuló la firma del cliente (el contenido cambió)";
@@ -411,6 +411,8 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setModo(m);
     setMontaje((n) => n + 1);
   }, []);
+  // Demo pública: marcas, NIT, sedes y códigos de los formatos de clientes, inventados
+  usarMarcasFicticias(modo === "demo");
   return (
     <DatosProvider key={`${modo ?? "cargando"}-${montaje}`} modo={modo} cambiarModo={cambiarModo}>
       {children}

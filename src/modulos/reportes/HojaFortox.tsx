@@ -11,6 +11,7 @@
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
+import { varianteDe } from "@/nucleo/variantes";
 import type { DatosReporte } from "@/nucleo/tipos";
 
 import { Firma, LogoFormato } from "@/components/docs/Encabezado";
@@ -19,21 +20,11 @@ import { Renglones } from "@/components/docs/Renglones";
 import { EquiposEnFormato } from "@/modulos/equipos/EquiposEnFormato";
 import type { EquipoAtendido } from "@/modulos/equipos/tipos";
 
-/** Datos fijos del formato de Fortox (tal cual el PDF). */
-const FORTOX = {
-  nit: "860.046.201-2",
-  forma: "7PA/F1-15",
-  vigilado: "VIGILADO Supervigilancia R.2016100093177 de 02-11-2016.",
-  sedes: [
-    ["Bogotá", "(1) 7477878"],
-    ["Cali", "(2) 4874747"],
-    ["Medellín", "(4) 6048718"],
-    ["Pereira", "(6) 3401290"],
-    ["Buenaventura", "(2) 2978607"],
-    ["Barranquilla", "(5) 3854969"],
-    ["Bucaramanga", "(7) 6976753"],
-  ],
-} as const;
+/** Datos fijos del formato (NIT, FORMA, sedes, vigilancia): de la variante; en la demo, inventados. */
+function datosFortox() {
+  const v = varianteDe("fortox");
+  return { nit: v.nit ?? "", forma: v.formatos.reporte?.codigo ?? "", vigilado: v.vigilado ?? "", sedes: v.sedes ?? [] };
+}
 
 /** Tipos de mantenimiento con casilla en el formato de Fortox. */
 const TIPOS_FORTOX = ["Preventivo", "Correctivo", "Garantía"] as const;
@@ -50,7 +41,7 @@ export function EncabezadoFortox({ codigoDoc, titulo = "REPORTE DE MANTENIMIENTO
         <div>
           {/* En la demo, la marca de la app en vez del logo de Fortox (LogoFormato) */}
           <LogoFormato className="h-9 w-auto object-contain sm:h-11 print:h-11" anchoDemo="max-w-[170px]" alt="FORTOX" />
-          <div className="mt-1 text-[9.5px] font-bold">Nit. {FORTOX.nit}</div>
+          <div className="mt-1 text-[9.5px] font-bold">Nit. {datosFortox().nit}</div>
         </div>
         <div className="text-right font-bold">
           No. <span className="inline-block min-w-[110px] border-b border-black text-left font-mono font-normal">{codigoDoc ?? ""}</span>
@@ -62,6 +53,7 @@ export function EncabezadoFortox({ codigoDoc, titulo = "REPORTE DE MANTENIMIENTO
 
 /** Sedes de Fortox y la FORMA del formato. */
 export function PieFortox() {
+  const FORTOX = datosFortox();
   return (
     <div className="mt-4 print:mt-2">
       <div className="grid grid-cols-4 gap-x-2 gap-y-1 text-center text-[8.5px] leading-tight sm:grid-cols-7 print:grid-cols-7">
@@ -96,6 +88,7 @@ export function HojaFortox({ datos, codigoDoc, campo, editar, firmar, resaltar, 
     </div>
   );
   const tipo = datos.tipoReporte;
+  const FORTOX = datosFortox();
   const otroTipo = tipo && !TIPOS_FORTOX.some((t) => t.toLowerCase() === tipo.toLowerCase());
 
   return (

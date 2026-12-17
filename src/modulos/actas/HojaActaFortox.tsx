@@ -22,6 +22,7 @@ import { Firma, LogoFormato } from "@/components/docs/Encabezado";
 import { PieContacto } from "@/components/docs/PieContacto";
 import { Renglones } from "@/components/docs/Renglones";
 import { cn } from "@/lib/utils";
+import { varianteDe } from "@/nucleo/variantes";
 import type { PropsPlantilla } from "@/modulos/contrato";
 
 import {
@@ -34,7 +35,6 @@ import {
   MAX_USUARIOS,
   MAX_ZONAS,
   NOTA_PERSONAL,
-  SEDES_FORTOX,
   SISTEMAS_ACTA,
   TEMAS_CAPACITACION,
   casillasFecha,
@@ -47,7 +47,6 @@ import type { DatosActa, DiaActa, MaterialActa, UsuarioActa, ZonaActa } from "./
 const AZUL = "#17375E";
 const GRIS = "#D9D9D9";
 const BEIGE = "#EEECE1";
-const FORMA = "7PA/F1-13";
 
 type CampoTexto =
   | "ciudad"
@@ -359,7 +358,7 @@ export function HojaActaFortox({ datos, codigoDoc, editar, firmar, resaltar }: P
         {/* Sedes de Fortox y la FORMA */}
         <div className="border-x border-b border-black px-2 py-1.5">
           <div className="grid grid-cols-4 gap-x-2 gap-y-1 text-center text-[8px] font-bold leading-tight sm:grid-cols-7 print:grid-cols-7">
-            {SEDES_FORTOX.map(([ciudad, pbx]) => (
+            {(varianteDe("fortox").sedes ?? []).map(([ciudad, pbx]) => (
               <div key={ciudad}>
                 <div>{ciudad}</div>
                 <div>PBX: {pbx}</div>
@@ -367,7 +366,7 @@ export function HojaActaFortox({ datos, codigoDoc, editar, firmar, resaltar }: P
             ))}
           </div>
         </div>
-        <div className="text-[8px]">FORMA: {FORMA}</div>
+        <div className="text-[8px]">FORMA: {varianteDe("fortox").formatos.acta?.codigo}</div>
         <PieContacto tipo="acta" className="!mt-0" />
       </article>
 
@@ -522,7 +521,7 @@ export function HojaActaFortox({ datos, codigoDoc, editar, firmar, resaltar }: P
             </tbody>
           </table>
         </section>
-        <div className="text-[8px]">FORMA: {FORMA}</div>
+        <div className="text-[8px]">FORMA: {varianteDe("fortox").formatos.acta?.codigo}</div>
         {datos.proyecto && <p className="print:hidden mt-1 text-[9px] text-slate-500">Proyecto: {datos.proyecto}</p>}
         <PieContacto tipo="acta" className="!mt-0" />
       </article>

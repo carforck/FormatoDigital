@@ -19,6 +19,7 @@ import { moduloRequerimientos } from "./requerimientos";
 import { ETIQUETA_ESTADO } from "@/nucleo/catalogos";
 import { celularSinPrefijo, textoNit } from "@/nucleo/contacto";
 import type { Accion } from "@/nucleo/permisos";
+import { marcasFicticias, nombreDueño, varianteDe } from "@/nucleo/variantes";
 import type { Cliente, Config, DatosDe, Documento, Estado, Proyecto, TipoDoc } from "@/nucleo/tipos";
 
 /** Estado de un módulo en el listado de Configuración. */
@@ -59,10 +60,16 @@ export const MODULOS: InfoModulo[] = [
   },
   {
     clave: "actas",
-    nombre: "Acta de entrega (Fortox)",
-    descripcion: "Formato propio de Fortox «Programación y acta de entrega del sistema de seguridad electrónica»: contacto, panel y comunicación, materiales, zonificación, usuarios con clave, horarios y capacitación, con el recibido firmado del cliente. Las claves del panel quedan enmascaradas: solo el autor, la coordinación y la administración las ven.",
+    get nombre() {
+      return `Acta de entrega (${nombreDueño("acta")})`;
+    },
+    get descripcion() {
+      return `Formato propio de ${nombreDueño("acta")} «Programación y acta de entrega del sistema de seguridad electrónica»: contacto, panel y comunicación, materiales, zonificación, usuarios con clave, horarios y capacitación, con el recibido firmado del cliente. Las claves del panel quedan enmascaradas: solo el autor, la coordinación y la administración las ven.`;
+    },
     estado: "activo",
-    formato: "7PA/F1-13 (Fortox)",
+    get formato() {
+      return `${varianteDe("fortox").formatos.acta?.codigo} (${nombreDueño("acta")})`;
+    },
     relaciona: ["proyectos", "clientes"],
   },
   {
@@ -129,11 +136,13 @@ function SinPlantilla() {
 }
 
 // Los módulos son estáticos: se resuelve una vez por tipo y se reutiliza
-const cache = new Map<TipoDoc, InfoDoc>();
+// (con la marca vigente: la demo cambia el nombre del dueño de un formato propio)
+const cache = new Map<string, InfoDoc>();
 
 /** Información completa de un tipo de documento (módulo + valores por defecto). */
 export function infoDoc(tipo: TipoDoc): InfoDoc {
-  const hit = cache.get(tipo);
+  const clave = `${tipo}:${marcasFicticias() ? "demo" : "real"}`;
+  const hit = cache.get(clave);
   if (hit) return hit;
   const m = DOCUMENTOS[tipo] as unknown as ModuloDocumento<Record<string, unknown>>;
   const nombre = tipo.charAt(0).toUpperCase() + tipo.slice(1);
@@ -158,7 +167,7 @@ export function infoDoc(tipo: TipoDoc): InfoDoc {
     equipos: m.equipos,
     sensibles: m.sensibles as InfoDoc["sensibles"],
   };
-  cache.set(tipo, info);
+  cache.set(clave, info);
   return info;
 }
 

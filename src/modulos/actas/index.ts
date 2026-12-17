@@ -15,6 +15,7 @@
 import { createElement } from "react";
 
 import type { ModuloDocumento } from "@/modulos/contrato";
+import { nombreDueño } from "@/nucleo/variantes";
 
 import {
   DIAS_ACTA,
@@ -71,13 +72,23 @@ export const moduloActas: ModuloDocumento<DatosActa> = {
   visibleCliente: true,
   color: "var(--serie-g)",
   sensibles: { quitar: sinClaves, ocultar: conClavesOcultas },
-  etiquetasEstado: { aprobado: "Aprobada", rechazado: "Rechazada", cerrado: "Entregada a Fortox" },
+  etiquetasEstado: {
+    aprobado: "Aprobada",
+    rechazado: "Rechazada",
+    get cerrado() {
+      return `Entregada a ${nombreDueño("acta")}`;
+    },
+  },
   flujo: {
     aprobar: "Aprobar acta",
     firmaAlAprobar: false,
     cierre: "revisor",
-    cerrar: "Marcar como entregada a Fortox",
-    eventoCierre: "Entregó el acta a Fortox",
+    get cerrar() {
+      return `Marcar como entregada a ${nombreDueño("acta")}`;
+    },
+    get eventoCierre() {
+      return `Entregó el acta a ${nombreDueño("acta")}`;
+    },
   },
   // La copia no lleva claves ni firmas (una adición al mismo sistema se vuelve a programar)
   duplicar: (d, hoy) => {
@@ -104,8 +115,8 @@ export const moduloActas: ModuloDocumento<DatosActa> = {
     { id: "tipoActa", tipo: "select", resaltar: "tipoActa", agregar: false, pregunta: "¿Es un cliente nuevo o una adición a un sistema existente?", opciones: ["Cliente Nuevo", "Adición"] },
     { id: "ciudad", tipo: "texto", resaltar: "ciudad", pregunta: "¿En qué ciudad se entrega?", sugerencias: sug(datos.ciudad, datos.ciudadCliente, "Cartagena") },
     { id: "fecha", tipo: "fecha", resaltar: "fecha", pregunta: "¿Fecha de la entrega?", sugerencias: [hoy] },
-    { id: "abonado", tipo: "texto", resaltar: "abonado", opcional: true, pregunta: "¿Número de abonado?", ayuda: "Lo asigna Monitoreo de Fortox; si no lo tienes, omítelo." },
-    { id: "an8", tipo: "texto", resaltar: "an8", opcional: true, pregunta: "¿Código AN8 del cliente?", ayuda: "Código del cliente en el sistema de Fortox (opcional)." },
+    { id: "abonado", tipo: "texto", resaltar: "abonado", opcional: true, pregunta: "¿Número de abonado?", ayuda: `Lo asigna Monitoreo de ${nombreDueño("acta")}; si no lo tienes, omítelo.` },
+    { id: "an8", tipo: "texto", resaltar: "an8", opcional: true, pregunta: "¿Código AN8 del cliente?", ayuda: `Código del cliente en el sistema de ${nombreDueño("acta")} (opcional).` },
     { id: "direccion", tipo: "texto", resaltar: "direccion", pregunta: "¿Dirección donde queda instalado el sistema?", sugerencias: sug(datos.direccion) },
     { id: "barrio", tipo: "texto", resaltar: "barrio", opcional: true, pregunta: "¿Barrio?" },
     { id: "telefono", tipo: "tel", resaltar: "telefono", opcional: true, pregunta: "¿Teléfono del cliente?", sugerencias: sug(datos.telefono) },

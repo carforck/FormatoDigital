@@ -101,6 +101,10 @@ export interface VarianteFormato {
   hoja?: HojaVariante;
   /** Palabras del nombre del cliente que, sin otra indicación, eligen esta variante («sevin»). */
   clientes?: string[];
+  /** Datos fijos que imprime la hoja propia: NIT, sedes con su PBX y la leyenda de vigilancia. */
+  nit?: string;
+  sedes?: [string, string][];
+  vigilado?: string;
 }
 
 /** Clave de la variante por defecto. */
@@ -119,6 +123,17 @@ const VARIANTE_FORTOX: VarianteFormato = {
   colorMarca: "#0B2D5B",
   hoja: "fortox",
   clientes: ["fortox"],
+  nit: "860.046.201-2",
+  vigilado: "VIGILADO Supervigilancia R.2016100093177 de 02-11-2016.",
+  sedes: [
+    ["Bogotá", "(1) 7477878"],
+    ["Cali", "(2) 4874747"],
+    ["Medellín", "(4) 6048718"],
+    ["Pereira", "(6) 3401290"],
+    ["Buenaventura", "(2) 2978607"],
+    ["Barranquilla", "(5) 3854969"],
+    ["Bucaramanga", "(7) 6976753"],
+  ],
   formatos: {
     // Fortox no maneja versión ni fecha del formato: solo la FORMA
     reporte: { nombre: "Reporte de mantenimiento de seguridad electrónica", codigo: "7PA/F1-15", version: "—", fecha: "—" },
@@ -158,8 +173,55 @@ const VARIANTE_LACLAY: VarianteFormato = {
   },
 };
 
-/** Variantes disponibles, en el orden de los selectores. */
-export const VARIANTES: VarianteFormato[] = [VARIANTE_SOTEC, VARIANTE_FORTOX, VARIANTE_SEVIN, VARIANTE_LACLAY];
+/** Variantes con los datos reales de cada cliente (las del modo empresa). */
+const VARIANTES_REALES: VarianteFormato[] = [VARIANTE_SOTEC, VARIANTE_FORTOX, VARIANTE_SEVIN, VARIANTE_LACLAY];
+
+/**
+ * Las mismas variantes con datos inventados, para la demo pública (pedido: «que en la demo los
+ * datos sean random, no reales»): misma hoja y mismas claves, pero otra marca, NIT, sedes,
+ * códigos de formato y palabras del cliente. El logo ya sale como el de la app (`LogoFormato`).
+ */
+const VARIANTES_FICTICIAS: VarianteFormato[] = [
+  VARIANTE_SOTEC,
+  {
+    ...VARIANTE_FORTOX,
+    marca: "VIGÍA",
+    logo: undefined,
+    etiqueta: "Servicios Vigía",
+    clientes: ["vigia"],
+    nit: "900.555.010-1",
+    vigilado: "Leyenda de vigilancia de ejemplo · Resolución 0000 de 2020.",
+    sedes: [
+      ["Bogotá", "(601) 555 0101"],
+      ["Cali", "(602) 555 0102"],
+      ["Medellín", "(604) 555 0103"],
+      ["Cartagena", "(605) 555 0104"],
+    ],
+    formatos: {
+      reporte: { ...VARIANTE_FORTOX.formatos.reporte, codigo: "VG-MS-15" },
+      acta: { ...VARIANTE_FORTOX.formatos.acta, codigo: "VG-AE-13" },
+    },
+  },
+  {
+    ...VARIANTE_SEVIN,
+    marca: "ÓRBITA",
+    logo: undefined,
+    etiqueta: "Servicios Órbita",
+    clientes: ["orbita"],
+    formatos: { reporte: { ...VARIANTE_SEVIN.formatos.reporte, codigo: "OR-FO-03", fecha: "Enero 2025" } },
+  },
+  {
+    ...VARIANTE_LACLAY,
+    marca: "DEL NORTE",
+    logo: undefined,
+    etiqueta: "Ladrillera Del Norte",
+    clientes: ["del norte"],
+    formatos: { epp: { ...VARIANTE_LACLAY.formatos.epp, fecha: "1/02/2026" } },
+  },
+];
+
+/** Variantes disponibles, en el orden de los selectores (las reales o, en la demo, las ficticias). */
+export const VARIANTES: VarianteFormato[] = [...VARIANTES_REALES];
 
 /** Texto en minúsculas, sin tildes ni signos, para comparar nombres. */
 const plano = (t: string) => ` ${t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9ñ]+/g, " ")} `;
@@ -233,13 +295,42 @@ export interface TipoProyecto {
 /** Tipo de proyecto por defecto (los proyectos nuevos y los antiguos sin tipo). */
 export const TIPO_PROYECTO_BASE = "Servicios SOTEC";
 
-/** Tipos de proyecto de fábrica; la administración agrega más en Configuración. */
-export const TIPOS_PROYECTO_BASE: TipoProyecto[] = [
+const TIPOS_REALES: TipoProyecto[] = [
   { nombre: TIPO_PROYECTO_BASE, variante: VARIANTE_BASE },
   { nombre: "Servicios Fortox", variante: "fortox" },
   { nombre: "Servicios Sevin", variante: "sevin" },
   { nombre: "Obra La Clay", variante: "laclay" },
 ];
+const TIPOS_FICTICIOS: TipoProyecto[] = [
+  { nombre: TIPO_PROYECTO_BASE, variante: VARIANTE_BASE },
+  { nombre: "Servicios Vigía", variante: "fortox" },
+  { nombre: "Servicios Órbita", variante: "sevin" },
+  { nombre: "Obra Del Norte", variante: "laclay" },
+];
+
+/** Tipos de proyecto de fábrica; la administración agrega más en Configuración. */
+export const TIPOS_PROYECTO_BASE: TipoProyecto[] = [...TIPOS_REALES];
+
+/** Si están puestas las marcas ficticias de la demo (para rehacer lo que se calculó con las otras). */
+export const marcasFicticias = () => VARIANTES[1] !== VARIANTES_REALES[1];
+
+/** Nombre del cliente dueño de un formato propio («Fortox»; en la demo, «Vigía»); "" si es de SOTEC. */
+export function nombreDueño(tipo: TipoDoc): string {
+  const d = propietarioDe(tipo);
+  return d ? nombreVariante(d) : "";
+}
+
+/**
+ * Demo pública: cambia, en su sitio, las variantes y los tipos de proyecto de fábrica por los de
+ * datos inventados (`true`) o vuelve a los reales (`false`, el modo empresa). Lo llama el
+ * proveedor de datos al saber el modo, antes de dibujar documentos.
+ */
+export function usarMarcasFicticias(si: boolean): void {
+  const v = si ? VARIANTES_FICTICIAS : VARIANTES_REALES;
+  if (VARIANTES[1] === v[1]) return;
+  VARIANTES.splice(0, VARIANTES.length, ...v);
+  TIPOS_PROYECTO_BASE.splice(0, TIPOS_PROYECTO_BASE.length, ...(si ? TIPOS_FICTICIOS : TIPOS_REALES));
+}
 
 /** Tipos de proyecto de la organización (los de Configuración o, si no hay, los de fábrica). */
 export function tiposProyectoDe(config: Pick<Config, "tiposProyecto">): TipoProyecto[] {

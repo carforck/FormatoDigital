@@ -10,6 +10,7 @@
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
+import { varianteDe } from "@/nucleo/variantes";
 import type { DatosReporte } from "@/nucleo/tipos";
 
 import { Firma, LogoFormato } from "@/components/docs/Encabezado";
@@ -46,6 +47,7 @@ type Campo = (k: CampoTexto, opts?: { multiline?: boolean; type?: "text" | "date
 
 /** Encabezado de Sevin: logo, título y control documental. */
 export function EncabezadoSevin() {
+  const f = varianteDe("sevin").formatos.reporte;
   return (
     <table className="w-full border-collapse border border-black">
       <tbody>
@@ -56,9 +58,9 @@ export function EncabezadoSevin() {
           </td>
           <td className="border border-black p-2 text-center text-[14px] font-bold">INFORME DE SERVICIOS</td>
           <td className="w-[25%] border border-black px-2 py-1 text-[11.5px] font-bold leading-snug">
-            <div>Código: GSE-FO-03</div>
-            <div>Versión: 03</div>
-            <div>Fecha: Octubre 2023</div>
+            <div>Código: {f?.codigo}</div>
+            <div>Versión: {f?.version}</div>
+            <div>Fecha: {f?.fecha}</div>
           </td>
         </tr>
       </tbody>

@@ -21,7 +21,7 @@ const puppeteer = require("puppeteer-core");
 
 const BASE = (process.env.BASE || "http://localhost:3100").replace(/\/$/, "");
 const SOLO = process.env.SOLO; // "flujo" | "responsive" | "controles" | "magno" | "proyectos" | "crud" | "equipos" | "navegacion" | "comercial" | "impresion" | "campo" | "revision" | "variantes" | "listas" | "epp" | "paginacion" | "logos" | "asistente" | "requerimiento" | "relaciones" | "clientes" | "acta" | "exportar" | "calendario"
-const CLAVE = "sotec-demo-v12";
+const CLAVE = "sotec-demo-v13";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function chrome() {
@@ -1753,8 +1753,8 @@ async function pie(b, errores) {
 
   // 4. FORTOX, SEVIN y LA CLAY: su pie sin cambios (sin NIT ni celular de SOTEC); en la demo, el crédito discreto
   const propias = [
-    ["pie-fortox", "FORTOX", (t) => t.includes("FORMA: 7PA/F1-15") && t.includes("PBX")],
-    ["pie-sevin", "SEVIN", (t) => t.includes("GSE-FO-03")],
+    ["pie-fortox", "FORTOX", (t) => t.includes("FORMA: VG-MS-15") && t.includes("PBX")],
+    ["pie-sevin", "SEVIN", (t) => t.includes("OR-FO-03")],
     ["pie-laclay", "LA CLAY", (t) => t.includes("NOMBRE COMPLETO") && t.includes("NUMERO DE IDENTIFICACIÓN")],
   ];
   for (const [id, nombre, suPie] of propias) {
@@ -2065,7 +2065,7 @@ async function comercial(b, errores) {
  * Capturas en VARIANTES_CAPTURAS (carpeta) si se define.
  */
 async function variantes(b, errores) {
-  console.log("\n— Variantes de formato (Servicios Fortox)");
+  console.log("\n— Variantes de formato (Servicios Vigía)");
   const p = await nuevaPagina(b, errores);
   await p.evaluateOnNewDocument(() => {
     window.__impresiones = 0;
@@ -2107,15 +2107,15 @@ async function variantes(b, errores) {
   await sleep(300);
   let h = await hoja();
   let v = await vista();
-  ok((await chip()).startsWith("Formato: Servicios Fortox"), "al elegir el proyecto Servicios Fortox el chip dice «Formato: Servicios Fortox»");
-  ok(v.logo && h.includes("REPORTE DE MANTENIMIENTO DE SEGURIDAD ELECTRÓNICA") && h.includes("Nit. 860.046.201-2") && h.includes("I. INFORMACIÓN GENERAL") && !h.includes("FO-GSST-22"), "la vista previa sale en la hoja de FORTOX (logo, título, NIT, secciones)");
+  ok((await chip()).startsWith("Formato: Servicios Vigía"), "al elegir el proyecto Servicios Vigía el chip dice «Formato: Servicios Vigía»");
+  ok(v.logo && h.includes("REPORTE DE MANTENIMIENTO DE SEGURIDAD ELECTRÓNICA") && h.includes("Nit. 900.555.010-1") && h.includes("I. INFORMACIÓN GENERAL") && !h.includes("FO-GSST-22"), "la vista previa sale en la hoja de FORTOX (logo, título, NIT, secciones)");
   ok(v.fondo && v.fondo !== verde, "las franjas del formato cambian de color (no el verde de SOTEC)");
-  ok(h.includes("FORMA: 7PA/F1-15") && h.includes("Coordinador de Tecnologia") && !h.includes("propiedad de SOTEC"), "el pie es el de FORTOX (FORMA 7PA/F1-15) con el visto bueno de Fortox");
+  ok(h.includes("FORMA: VG-MS-15") && h.includes("Coordinador de Tecnologia") && !h.includes("propiedad de SOTEC"), "el pie es el de FORTOX (FORMA 7PA/F1-15) con el visto bueno de Fortox");
   // Casilla de tipo de mantenimiento y campos propios de Fortox
   await p.evaluate(() => [...document.querySelectorAll(".doc-print[data-hoja=fortox] button")].find((b) => b.textContent.trim().startsWith("Correctivo")).click());
   await sleep(200);
   ok(await p.evaluate(() => [...document.querySelectorAll(".doc-print[data-hoja=fortox] button[aria-pressed=true]")].map((b) => b.textContent.trim()).join() === "CorrectivoX"), "la casilla «Correctivo» queda marcada con X");
-  ok((await p.evaluate(() => document.body.innerText)).includes("Formato: Servicios Fortox. El reporte técnico sale con el encabezado de FORTOX"), "el asistente avisa el cambio de formato");
+  ok((await p.evaluate(() => document.body.innerText)).includes("Formato: Servicios Vigía. El reporte técnico sale con el encabezado de VIGÍA"), "el asistente avisa el cambio de formato");
   await foto("generador-fortox-escritorio");
 
   // 2. Cambiar el proyecto en el formulario cambia la vista previa (y volver a elegirlo, también)
@@ -2125,23 +2125,23 @@ async function variantes(b, errores) {
   ok((await chip()) === "Formato: Servicios SOTEC" && h.includes("FO-GSST-22") && !(await vista()).logo, "sin proyecto (cliente sin formato propio) vuelve al formato de SOTEC");
   await elegirEnFormulario(1, "PRY-012-25");
   await sleep(300);
-  ok((await chip()).startsWith("Formato: Servicios Fortox") && (await vista()).logo, "al elegir de nuevo el proyecto en «Proyecto u obra» vuelve el formato de FORTOX");
+  ok((await chip()).startsWith("Formato: Servicios Vigía") && (await vista()).logo, "al elegir de nuevo el proyecto en «Proyecto u obra» vuelve el formato de FORTOX");
 
   // 2b. Selector «Formato» del formulario: lo elegido manda (el técnico no crea proyectos)
   await elegirEnFormulario(1, "Sin proyecto");
   await sleep(300);
   await p.select('select[aria-label="Formato del documento"]', "fortox");
   await sleep(300);
-  ok((await chip()).startsWith("Formato: Servicios Fortox") && (await vista()).logo, "sin proyecto, el selector «Formato» cambia a FORTOX");
+  ok((await chip()).startsWith("Formato: Servicios Vigía") && (await vista()).logo, "sin proyecto, el selector «Formato» cambia a FORTOX");
   await p.select('select[aria-label="Formato del documento"]', "sevin");
   await sleep(300);
-  ok((await chip()).startsWith("Formato: Servicios Sevin") && !(await vista()).logo, "el selector «Formato» cambia a SEVIN");
+  ok((await chip()).startsWith("Formato: Servicios Órbita") && !(await vista()).logo, "el selector «Formato» cambia a SEVIN");
   await p.select('select[aria-label="Formato del documento"]', "sotec");
   await sleep(300);
   ok((await chip()) === "Formato: Servicios SOTEC", "el selector «Formato» vuelve a SOTEC");
   await elegirEnFormulario(1, "PRY-012-25");
   await sleep(300);
-  ok((await chip()).startsWith("Formato: Servicios Fortox"), "al elegir de nuevo el proyecto, manda su tipo (FORTOX)");
+  ok((await chip()).startsWith("Formato: Servicios Vigía"), "al elegir de nuevo el proyecto, manda su tipo (FORTOX)");
 
   // 3. Guardar: el detalle y el PDF salen en FORTOX y el documento guarda su variante
   await clic(p, "Guardar borrador");
@@ -2151,14 +2151,14 @@ async function variantes(b, errores) {
   const guardado = await p.evaluate((k, id) => JSON.parse(localStorage.getItem(k)).documentos.find((d) => d.id === id), CLAVE, idFortox);
   ok(guardado && guardado.variante === "fortox" && /^RT-\d{3}-\d{2}$/.test(guardado.codigo), `el documento guarda la variante «fortox» y sigue la serie RT (${guardado && guardado.codigo})`);
   h = await hoja();
-  ok((await vista()).logo && h.includes("FORMA: 7PA/F1-15") && (await chip()).startsWith("Formato: Servicios Fortox"), "el detalle muestra el formato de FORTOX y su chip");
+  ok((await vista()).logo && h.includes("FORMA: VG-MS-15") && (await chip()).startsWith("Formato: Servicios Vigía"), "el detalle muestra el formato de FORTOX y su chip");
   await foto("detalle-fortox-escritorio");
   await p.goto(`${BASE}/imprimir?doc=${idFortox}&volver=/app/documentos`, { waitUntil: "networkidle0" });
   await p.waitForSelector("[data-impresion-lista]", { timeout: 20000 });
   await sleep(300);
   h = await hoja();
   ok(/^\S+ · /.test(await p.title()) && (await p.title()).includes(` · ${guardado.codigo} · Reporte técnico`), `el PDF se llama con la nomenclatura y el consecutivo (${await p.title()})`);
-  ok((await vista()).logo && h.includes("REPORTE DE MANTENIMIENTO DE SEGURIDAD ELECTRÓNICA") && h.includes("FORMA: 7PA/F1-15"), "/imprimir sale con el formato de FORTOX");
+  ok((await vista()).logo && h.includes("REPORTE DE MANTENIMIENTO DE SEGURIDAD ELECTRÓNICA") && h.includes("FORMA: VG-MS-15"), "/imprimir sale con el formato de FORTOX");
   await foto("imprimir-fortox");
   ok(await p.evaluate(() => ![...document.querySelectorAll(".doc-print, .doc-print *")].some((e) => getComputedStyle(e).backgroundImage.includes("gradient"))), "la hoja de FORTOX no usa degradados (el «cuadro negro» al imprimir)");
   if (capturas) {
@@ -2183,40 +2183,40 @@ async function variantes(b, errores) {
   await sleep(200);
   await elegirEnFormulario(1, "PRY-012-25");
   await sleep(300);
-  ok((await chip()).startsWith("Formato: Servicios Fortox") && (await vista()).logo, "cambiar a un proyecto Servicios Fortox cambia la vista previa");
+  ok((await chip()).startsWith("Formato: Servicios Vigía") && (await vista()).logo, "cambiar a un proyecto Servicios Vigía cambia la vista previa");
   await p.evaluate(() => localStorage.removeItem("fd-generador-reporte-u-tec1"));
 
   // 5. La administración cambia el tipo del proyecto: lo ya guardado no cambia
   await comoUsuario(p, "u-adm");
   await p.goto(`${BASE}/app/proyectos/editar?id=p-12`, { waitUntil: "networkidle0" });
   await sleep(600);
-  ok(await p.evaluate(() => document.querySelector('select[aria-label="Tipo de proyecto"]').value === "Servicios Fortox"), "el formulario del proyecto muestra su tipo «Servicios Fortox»");
+  ok(await p.evaluate(() => document.querySelector('select[aria-label="Tipo de proyecto"]').value === "Servicios Vigía"), "el formulario del proyecto muestra su tipo «Servicios Vigía»");
   await p.select('select[aria-label="Tipo de proyecto"]', "Servicios SOTEC");
   await clic(p, "Guardar proyecto");
   await p.waitForFunction(() => location.pathname.includes("/app/proyectos/ver"));
   await sleep(400);
   await p.goto(`${BASE}/app/documentos/ver?id=${idFortox}`, { waitUntil: "networkidle0" });
   await sleep(500);
-  ok((await vista()).logo && (await hoja()).includes("FORMA: 7PA/F1-15"), "cambiar el tipo del proyecto no cambia el formato de un reporte ya guardado");
+  ok((await vista()).logo && (await hoja()).includes("FORMA: VG-MS-15"), "cambiar el tipo del proyecto no cambia el formato de un reporte ya guardado");
   // Se deja como estaba
   await p.goto(`${BASE}/app/proyectos/editar?id=p-12`, { waitUntil: "networkidle0" });
   await sleep(500);
-  await p.select('select[aria-label="Tipo de proyecto"]', "Servicios Fortox");
+  await p.select('select[aria-label="Tipo de proyecto"]', "Servicios Vigía");
   await clic(p, "Guardar proyecto");
   await p.waitForFunction(() => location.pathname.includes("/app/proyectos/ver"));
 
   // 6. Configuración: la lista de tipos se puede ampliar y sale en el formulario del proyecto
   await p.goto(`${BASE}/app/config`, { waitUntil: "networkidle0" });
   await sleep(500);
-  await p.type('input[placeholder="Servicios para otra empresa"]', "Servicios Fortox nocturnos");
+  await p.type('input[placeholder="Servicios para otra empresa"]', "Servicios Vigía nocturnos");
   await p.select('select[aria-label="Formato del nuevo tipo"]', "fortox");
   await clic(p, "Agregar tipo");
   await sleep(300);
   const tipos = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)).config.tiposProyecto, CLAVE);
-  ok(Array.isArray(tipos) && tipos.some((t) => t.nombre === "Servicios Fortox nocturnos" && t.variante === "fortox"), "Configuración agrega un tipo de proyecto con su formato");
+  ok(Array.isArray(tipos) && tipos.some((t) => t.nombre === "Servicios Vigía nocturnos" && t.variante === "fortox"), "Configuración agrega un tipo de proyecto con su formato");
   await p.goto(`${BASE}/app/proyectos/editar`, { waitUntil: "networkidle0" });
   await sleep(500);
-  ok(await p.evaluate(() => [...document.querySelector('select[aria-label="Tipo de proyecto"]').options].some((o) => o.value === "Servicios Fortox nocturnos")), "el tipo nuevo se puede elegir en el proyecto");
+  ok(await p.evaluate(() => [...document.querySelector('select[aria-label="Tipo de proyecto"]').options].some((o) => o.value === "Servicios Vigía nocturnos")), "el tipo nuevo se puede elegir en el proyecto");
 
   // 7. Cliente con «Formato por defecto» FORTOX: sin proyecto, el reporte sale en FORTOX
   await p.goto(`${BASE}/app/clientes`, { waitUntil: "networkidle0" });
@@ -2230,19 +2230,19 @@ async function variantes(b, errores) {
   await p.goto(`${BASE}/app/nuevo/reporte`, { waitUntil: "networkidle0" });
   await sleep(800);
   await clic(p, "Conjunto Residencial Los Robles");
-  ok((await chip()).startsWith("Formato: Servicios Fortox") && (await vista()).logo, "al elegir el cliente con formato FORTOX (sin proyecto) sale el formato de FORTOX");
+  ok((await chip()).startsWith("Formato: Servicios Vigía") && (await vista()).logo, "al elegir el cliente con formato FORTOX (sin proyecto) sale el formato de FORTOX");
   await clic(p, "Sin proyecto");
   await sleep(300);
   const opcionesFormato = () => p.evaluate(() => [...document.querySelectorAll("main button")].filter((b) => !b.closest(".doc-print")).map((b) => b.textContent.trim()).filter((t) => t.startsWith("Servicios ")));
-  ok(JSON.stringify(await opcionesFormato()) === JSON.stringify(["Servicios Fortox", "Servicios SOTEC", "Servicios Sevin"]), `el asistente pregunta el formato con botones, el sugerido primero (${await opcionesFormato()})`);
+  ok(JSON.stringify(await opcionesFormato()) === JSON.stringify(["Servicios Vigía", "Servicios SOTEC", "Servicios Órbita"]), `el asistente pregunta el formato con botones, el sugerido primero (${await opcionesFormato()})`);
   ok((await p.evaluate(() => document.body.innerText)).includes("¿Con qué formato sale el reporte técnico?"), "el asistente pregunta «¿Con qué formato sale el reporte técnico?»");
-  await clic(p, "Servicios Fortox");
+  await clic(p, "Servicios Vigía");
   await sleep(300);
-  ok((await chip()).startsWith("Formato: Servicios Fortox") && (await vista()).logo, "en el asistente, «Servicios Fortox» deja el formato de FORTOX");
+  ok((await chip()).startsWith("Formato: Servicios Vigía") && (await vista()).logo, "en el asistente, «Servicios Vigía» deja el formato de FORTOX");
   // Proyecto antiguo sin tipo: manda el formato del cliente
   await elegirEnFormulario(1, "PRY-004-26");
   await sleep(300);
-  ok((await chip()).startsWith("Formato: Servicios Fortox"), "un proyecto antiguo sin tipo usa el formato del cliente");
+  ok((await chip()).startsWith("Formato: Servicios Vigía"), "un proyecto antiguo sin tipo usa el formato del cliente");
   await p.evaluate(() => localStorage.removeItem("fd-generador-reporte-u-tec1"));
 
   // 7b. El caso de Magno: técnico, cliente escrito en el chat sin proyectos, «Sin proyecto · Servicios Fortox»,
@@ -2255,9 +2255,9 @@ async function variantes(b, errores) {
   ok((await chip()) === "Formato: Servicios SOTEC", "cliente nuevo sin formato propio: arranca en SOTEC");
   await clic(p, "Sin proyecto");
   await sleep(300);
-  await clic(p, "Servicios Fortox");
+  await clic(p, "Servicios Vigía");
   await sleep(300);
-  ok((await chip()).startsWith("Formato: Servicios Fortox") && (await vista()).logo, "el técnico cambia a FORTOX sin crear proyecto (cliente escrito en el chat)");
+  ok((await chip()).startsWith("Formato: Servicios Vigía") && (await vista()).logo, "el técnico cambia a FORTOX sin crear proyecto (cliente escrito en el chat)");
   await clic(p, "Guardar borrador");
   await p.waitForFunction(() => location.pathname.includes("/app/documentos/ver"));
   await sleep(600);
@@ -2276,19 +2276,19 @@ async function variantes(b, errores) {
   await p.evaluate(() => localStorage.removeItem("fd-generador-reporte-u-tec1"));
   await p.goto(`${BASE}/app/nuevo/reporte`, { waitUntil: "networkidle0" });
   await sleep(800);
-  await responder(p, "Sevin Ltda.");
+  await responder(p, "Órbita Ltda.");
   await sleep(300);
   const sevin = () => p.evaluate(() => Boolean(document.querySelector(".doc-print[data-hoja=sevin]")));
   h = await hoja();
-  ok((await chip()).startsWith("Formato: Servicios Sevin") && (await sevin()), "al escribir el cliente «Sevin Ltda.» el reporte cambia al formato de SEVIN");
-  ok(h.includes("INFORME DE SERVICIOS") && h.includes("Código: GSE-FO-03") && h.includes("Versión: 03") && h.includes("Actividades realizadas") && h.includes("Sugerencias o acciones correctivas"), "la hoja de SEVIN trae su encabezado y secciones (GSE-FO-03 v03)");
+  ok((await chip()).startsWith("Formato: Servicios Órbita") && (await sevin()), "al escribir el cliente «Sevin Ltda.» el reporte cambia al formato de SEVIN");
+  ok(h.includes("INFORME DE SERVICIOS") && h.includes("Código: OR-FO-03") && h.includes("Versión: 03") && h.includes("Actividades realizadas") && h.includes("Sugerencias o acciones correctivas"), "la hoja de SEVIN trae su encabezado y secciones (GSE-FO-03 v03)");
   await p.evaluate(() => [...document.querySelectorAll(".doc-print[data-hoja=sevin] button")].find((b) => b.textContent.trim() === "Mantenimiento preventivo").click());
   await sleep(200);
   ok(await p.evaluate(() => [...document.querySelectorAll(".doc-print[data-hoja=sevin] button[aria-pressed=true]")].map((b) => b.textContent.trim()).join() === "Mantenimiento preventivoX"), "la casilla «Mantenimiento preventivo» queda marcada con X");
   await clic(p, "Sin proyecto");
   await sleep(300);
-  ok((await opcionesFormato())[0] === "Servicios Sevin", "con el cliente Sevin, el asistente sugiere primero «Servicios Sevin»");
-  await clic(p, "Servicios Sevin");
+  ok((await opcionesFormato())[0] === "Servicios Órbita", "con el cliente Sevin, el asistente sugiere primero «Servicios Órbita»");
+  await clic(p, "Servicios Órbita");
   await sleep(300);
   await clic(p, "Guardar borrador");
   await p.waitForFunction(() => location.pathname.includes("/app/documentos/ver"));
@@ -2315,21 +2315,21 @@ async function variantes(b, errores) {
   const laclay = () => p.evaluate(() => Boolean(document.querySelector(".doc-print[data-hoja=laclay]")));
   const logosHoja = () => p.evaluate(() => [...document.querySelectorAll(".doc-print img")].map((i) => i.getAttribute("src") || ""));
   ok(!(await laclay()) && (await chip()) === "Formato: Servicios SOTEC", "la entrega de EPP arranca en el formato de SOTEC");
-  await responder(p, "Ladrillera La Clay S.A.S.");
+  await responder(p, "Ladrillera Del Norte S.A.S.");
   await sleep(300);
   h = await hoja();
-  ok((await chip()).startsWith("Formato: Ladrillera La Clay") && (await laclay()), "al escribir el cliente «Ladrillera La Clay S.A.S.» la entrega cambia a la matriz de LA CLAY");
+  ok((await chip()).startsWith("Formato: Ladrillera Del Norte") && (await laclay()), "al escribir el cliente «Ladrillera Del Norte S.A.S.» la entrega cambia a la matriz de LA CLAY");
   ok(
-    h.includes("Matriz Entrega de EPP's") && h.includes("Sistema Integrado de Gestión") && h.includes("Fecha de Edición") && h.includes("5/05/2026") && /CÓDIGO.*DESCRIPCIÓN.*UND\..*NOMBRE.*CARGO.*PROCESO.*EMISIÓN.*SOLICITADO/i.test(h) && h.includes("NOMBRE COMPLETO:") && h.includes("NUMERO DE IDENTIFICACIÓN:") && !h.includes("COMPROMISO DEL TRABAJADOR"),
+    h.includes("Matriz Entrega de EPP's") && h.includes("Sistema Integrado de Gestión") && h.includes("Fecha de Edición") && h.includes("1/02/2026") && /CÓDIGO.*DESCRIPCIÓN.*UND\..*NOMBRE.*CARGO.*PROCESO.*EMISIÓN.*SOLICITADO/i.test(h) && h.includes("NOMBRE COMPLETO:") && h.includes("NUMERO DE IDENTIFICACIÓN:") && !h.includes("COMPROMISO DEL TRABAJADOR"),
     "la matriz de LA CLAY trae su encabezado, columnas y pie de firma",
   );
   let logosLC = await logosHoja();
   ok(logosLC.some((x) => x.includes("controlone-logo")) && !logosLC.some((x) => x.includes("laclay-logo")), "en la demo, la matriz de LA CLAY lleva la marca de la app (no el logo de La Clay)");
   await clic(p, "Sin proyecto");
   await sleep(300);
-  const opcionesEpp = await p.evaluate(() => [...document.querySelectorAll("main button")].filter((b) => !b.closest(".doc-print")).map((b) => b.textContent.trim()).filter((t) => t === "Ladrillera La Clay" || t === "Servicios SOTEC"));
-  ok(JSON.stringify(opcionesEpp) === JSON.stringify(["Ladrillera La Clay", "Servicios SOTEC"]) && (await p.evaluate(() => document.body.innerText)).includes("¿Con qué formato sale la entrega de epp?"), `el asistente pregunta el formato de la entrega, La Clay primero (${opcionesEpp})`);
-  await clic(p, "Ladrillera La Clay");
+  const opcionesEpp = await p.evaluate(() => [...document.querySelectorAll("main button")].filter((b) => !b.closest(".doc-print")).map((b) => b.textContent.trim()).filter((t) => t === "Ladrillera Del Norte" || t === "Servicios SOTEC"));
+  ok(JSON.stringify(opcionesEpp) === JSON.stringify(["Ladrillera Del Norte", "Servicios SOTEC"]) && (await p.evaluate(() => document.body.innerText)).includes("¿Con qué formato sale la entrega de epp?"), `el asistente pregunta el formato de la entrega, La Clay primero (${opcionesEpp})`);
+  await clic(p, "Ladrillera Del Norte");
   await clic(p, "Andrés Camacho Ruiz");
   await responder(p, "1000000009");
   await clic(p, "Ingeniero de campo");
@@ -2351,7 +2351,7 @@ async function variantes(b, errores) {
   const idLC = new URL(p.url()).searchParams.get("id");
   const docLC = await p.evaluate((k, id) => JSON.parse(localStorage.getItem(k)).documentos.find((d) => d.id === id), CLAVE, idLC);
   ok(docLC && docLC.tipo === "epp" && docLC.variante === "laclay" && docLC.datos.proceso === "Producción" && /^EPP-\d{3}-\d{2}$/.test(docLC.codigo), `la entrega se guarda con el formato LA CLAY y la serie EPP (${docLC && docLC.codigo})`);
-  ok((await laclay()) && (await chip()).startsWith("Formato: Ladrillera La Clay"), "el detalle muestra la matriz de LA CLAY y su chip");
+  ok((await laclay()) && (await chip()).startsWith("Formato: Ladrillera Del Norte"), "el detalle muestra la matriz de LA CLAY y su chip");
   await p.goto(`${BASE}/imprimir?doc=${idLC}&volver=/app/documentos`, { waitUntil: "networkidle0" });
   await p.waitForSelector("[data-impresion-lista]", { timeout: 20000 });
   await sleep(300);
@@ -2376,7 +2376,7 @@ async function variantes(b, errores) {
   await p.evaluate(() => localStorage.removeItem("fd-generador-reporte-u-tec1"));
   await p.goto(`${BASE}/app/nuevo/reporte`, { waitUntil: "networkidle0" });
   await sleep(800);
-  await responder(p, "Ladrillera La Clay S.A.S.");
+  await responder(p, "Ladrillera Del Norte S.A.S.");
   await sleep(300);
   ok((await chip()) === "Formato: Servicios SOTEC" && !(await laclay()), "el reporte técnico de La Clay sigue en el formato de SOTEC");
   await p.evaluate(() => localStorage.removeItem("fd-generador-reporte-u-tec1"));
@@ -2386,7 +2386,7 @@ async function variantes(b, errores) {
   await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   await p.goto(`${BASE}/app/nuevo/reporte?proyecto=p-12`, { waitUntil: "networkidle0" });
   await sleep(900);
-  ok((await chip()).startsWith("Formato: Servicios Fortox"), "con ?proyecto= de un proyecto Fortox, el formato ya es FORTOX (celular)");
+  ok((await chip()).startsWith("Formato: Servicios Vigía"), "con ?proyecto= de un proyecto Fortox, el formato ya es FORTOX (celular)");
   const desborde = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   ok(desborde <= 1, `sin desborde horizontal en 390 px (${desborde})`);
   await foto("generador-fortox-390-asistente");
@@ -3760,7 +3760,7 @@ async function clientes(b, errores) {
  * marca ControlOne en la demo y sin degradados. Datos y claves ficticios.
  */
 async function acta(b, errores) {
-  console.log("\n— Acta de entrega (Fortox): asistente, claves enmascaradas, permisos e impresión");
+  console.log("\n— Acta de entrega (Vigía): asistente, claves enmascaradas, permisos e impresión");
   const p = await nuevaPagina(b, errores);
   await p.evaluateOnNewDocument(() => {
     window.print = () => {};
@@ -3801,10 +3801,10 @@ async function acta(b, errores) {
   await p.waitForFunction(() => location.pathname.startsWith("/app"));
   await sleep(800);
   const menu = await p.evaluate(() => [...document.querySelectorAll("aside a")].map((a) => [a.getAttribute("href"), a.textContent.trim()]));
-  ok(menu.some(([h, t]) => h === "/app/nuevo/acta" && t.includes("Acta de entrega (Fortox)")), "técnico: «Acta de entrega (Fortox)» en el menú");
+  ok(menu.some(([h, t]) => h === "/app/nuevo/acta" && t.includes("Acta de entrega (Vigía)")), "técnico: «Acta de entrega (Vigía)» en el menú");
   await ir("/app/nuevo/acta", 1200);
   let h = await hoja();
-  ok(h.includes("PROGRAMACIÓN Y ACTA DE ENTREGA DEL SISTEMA DE SEGURIDAD ELECTRÓNICA") && h.includes("REGISTRO DE USUARIOS ACTIVOS") && h.includes("FORMA: 7PA/F1-13") && h.includes("PBX: (1) 7477878"), "la hoja replica el acta de Fortox (dos hojas, sedes y FORMA)");
+  ok(h.includes("PROGRAMACIÓN Y ACTA DE ENTREGA DEL SISTEMA DE SEGURIDAD ELECTRÓNICA") && h.includes("REGISTRO DE USUARIOS ACTIVOS") && h.includes("FORMA: VG-AE-13") && h.includes("PBX: (601) 555 0101"), "la hoja replica el acta de Fortox (dos hojas, sedes y FORMA)");
   ok((await p.evaluate(() => document.querySelectorAll(".doc-print").length)) === 2, "el acta tiene dos hojas");
   ok(!(await p.evaluate(() => document.querySelector("main").innerText)).includes("¿Con qué formato sale"), "no pregunta el formato: es de Fortox");
 
@@ -3812,7 +3812,7 @@ async function acta(b, errores) {
   await responder(p, "Panadería La Espiga Ficticia");
   await clic(p, "Sin proyecto");
   const aviso = await p.evaluate(() => document.querySelector("[data-aviso-dueno]")?.textContent || "");
-  ok(aviso.includes("Este formato es de Fortox"), `cliente que no es de Fortox: avisa «Este formato es de Fortox» (${aviso.slice(0, 60)}…)`);
+  ok(aviso.includes("Este formato es de Vigía"), `cliente que no es de Fortox: avisa «Este formato es de Vigía» (${aviso.slice(0, 60)}…)`);
   await clic(p, "Cliente Nuevo");
   await clic(p, "Cartagena");
   await clic(p, String(new Date().getFullYear()));
@@ -3970,7 +3970,7 @@ async function acta(b, errores) {
   await ir("/app/nuevo/acta", 1000);
   await clic(p, "Centro Comercial Mirador de la Bahía");
   await clic(p, "PRY-012-25");
-  ok(!(await p.evaluate(() => document.querySelector("[data-aviso-dueno]"))), "proyecto «Servicios Fortox»: sin aviso");
+  ok(!(await p.evaluate(() => document.querySelector("[data-aviso-dueno]"))), "proyecto «Servicios Vigía»: sin aviso");
   ok((await hoja()).includes("seguridad@miradorbahia.example") && (await hoja()).includes("Luis Arrieta Gómez"), "autollena correo y contacto del directorio");
   await p.close();
 }
@@ -4085,13 +4085,13 @@ async function exportar(b, errores) {
   const z = await zip();
   ok(z.nombre === "ControlOne_2026-10.zip", `el ZIP se llama ControlOne_2026-10.zip (${z.nombre})`);
   ok(z.pdfs.length === 6 && z.archivos.length === 7, `6 PDF + indice.csv (${z.archivos.join(", ")})`);
-  ok(z.pdfs.every((x) => /^[A-Z]+-\d{3}-\d{2}_[A-Za-z0-9-]+_\d{4}-\d{2}-\d{2}\.pdf$/.test(x.nombre)), "nombres <CODIGO>_<cliente>_<fecha>.pdf sin tildes ni espacios");
-  ok(z.pdfs.some((x) => x.nombre === "7PA-F1-13_ACT-901-26_Centro-Comercial-Mirador-de-la-Bahia_2026-10-20.pdf"), "el acta con su nombre sanitizado");
+  ok(z.pdfs.every((x) => /^([A-Z0-9]+(-[A-Z0-9]+)*_)?[A-Z]+-\d{3}-\d{2}_[A-Za-z0-9-]+_\d{4}-\d{2}-\d{2}\.pdf$/.test(x.nombre)), "nombres <NOMENCLATURA>_<CONSECUTIVO>_<cliente>_<fecha>.pdf sin tildes ni espacios");
+  ok(z.pdfs.some((x) => x.nombre === "VG-AE-13_ACT-901-26_Centro-Comercial-Mirador-de-la-Bahia_2026-10-20.pdf"), "el acta con su nombre sanitizado");
   ok(z.pdfs.every((x) => x.pdf && x.paginas >= 1), `cada archivo es un PDF con páginas (${z.pdfs.map((x) => x.paginas).join("/")})`);
   ok((z.pdfs.find((x) => x.nombre.includes("_ACT-901-26_")) || {}).paginas >= 2, "el acta sale con sus dos hojas");
   const lineas = z.csv.replace(/^﻿/, "").trimEnd().split("\r\n");
   ok(lineas[0] === "codigo,tipo,cliente,fecha,estado,autor,archivo" && lineas.length === 7, `indice.csv: cabecera y 6 filas (${lineas.length - 1})`);
-  ok(z.pdfs.every((x) => lineas.some((l) => l.startsWith(x.nombre.split("_")[0] + ",") && l.endsWith(x.nombre))), "cada PDF está en el índice con su código y archivo");
+  ok(z.pdfs.every((x) => lineas.some((l) => l.startsWith(/(?:^|_)([A-Z]+-\d{3}-\d{2})_/.exec(x.nombre)[1] + ",") && l.endsWith(x.nombre))), "cada PDF está en el índice con su código y archivo");
   ok(lineas.some((l) => l.startsWith("ACT-901-26,") && l.includes("Julián Herrera Pacheco")), "el índice trae el autor");
   ok(!(await p.evaluate(() => window.__claveEnEscena)), "ZIP: las claves del acta se dibujan enmascaradas");
   ok(!(await clavesEn()).length, "ninguna clave en la página tras exportar");

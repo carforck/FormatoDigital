@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { distribuir, type AristaLayout } from "./layout";
 
 /** El shell pone la clase `dark` en su raíz; se sigue con un observador (el tema cambia sin recargar). */
-export function useOscuro(ref: RefObject<HTMLElement>): boolean {
+export function useOscuro(ref: RefObject<HTMLElement | null>): boolean {
   const [oscuro, setOscuro] = useState(false);
   useEffect(() => {
     const leer = () => setOscuro(!!ref.current?.closest(".dark"));

@@ -43,6 +43,7 @@ import { clienteDoc, empresaDe, infoDoc, moduloDe, prefijoDe } from "@/modulos/r
 import { ETIQUETA_ESTADO_PROYECTO } from "@/nucleo/catalogos";
 import { ahora, hoy, useDemo } from "@/nucleo/datos/DemoProvider";
 import { CLAVE_RETORNO_GENERADOR, abrirImpresion, leerBorradorImpresion, tituloArchivo } from "@/nucleo/impresion";
+import { etiquetaDoc, formatoArchivoDoc } from "@/nucleo/exportar";
 import { rutaDoc } from "@/nucleo/rutas";
 import type { Cliente, Documento, Proyecto, TipoDoc } from "@/nucleo/tipos";
 import { cn } from "@/lib/utils";
@@ -665,7 +666,7 @@ export function Generador({ tipo, existente, proyectoInicial, clienteInicial, eq
   function imprimir() {
     // Nombre del PDF: el consecutivo (sin guardar, uno provisional como en la página de impresión)
     const codigo = existente ? doc.codigo : `${prefijoVariante(tipo, variante) ?? prefijoDe(demo.config, doc.tipo)}-borrador-${hoy()}`;
-    const titulo = tituloArchivo([codigo, info.formato.corto, clienteDoc(doc)]);
+    const titulo = tituloArchivo([formatoArchivoDoc({ tipo, variante }), codigo, info.formato.corto, clienteDoc(doc)]);
     if (existente && !sucio && existente.variante === variante) return abrirImpresion(router, { doc: existente.id, titulo });
     const clave = abrirImpresion(router, { borrador: docV, titulo });
     // Un documento ya guardado no tiene guardado automático: al volver se recupera de aquí
@@ -957,7 +958,7 @@ export function Generador({ tipo, existente, proyectoInicial, clienteInicial, eq
               anexos={anexosDe(doc)}
               guardados={new Set(anexosDe(demo.documentos.find((x) => x.id === doc.id) ?? { datos: {} }).map((x) => x.id))}
               onCambiar={(anexos) => setDoc((d) => ({ ...d, datos: { ...d.datos, anexos } }) as Documento)}
-              titulo={clienteSel?.nombre || (doc.datos as { cliente?: string }).cliente || undefined}
+              titulo={[existente ? etiquetaDoc({ tipo, variante, codigo: doc.codigo }) : "", clienteSel?.nombre || (doc.datos as { cliente?: string }).cliente].filter(Boolean).join(" · ") || undefined}
             />
           )}
           <p className="text-xs text-slate-500 print:hidden">Clic sobre cualquier campo del formato para editarlo. Los campos resaltados en verde son los que el asistente está preguntando.</p>

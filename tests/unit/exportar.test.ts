@@ -7,6 +7,7 @@ import { actaVacia } from "../../src/modulos/actas/catalogo";
 import { MASCARA } from "../../src/modulos/actas/claves";
 import type { DatosActa } from "../../src/modulos/actas/tipos";
 import { USUARIOS_SEED, documentosSeed } from "../../src/nucleo/datos/seed";
+import { textoWinAnsi } from "../../src/nucleo/exportar-pdf";
 import {
   ESTADOS_EXPORTAR,
   celdaCsv,
@@ -16,6 +17,10 @@ import {
   filtrosDeQuery,
   mesesCon,
   nombrePdf,
+  codigoFormatoArchivo,
+  formatoArchivoDoc,
+  etiquetaDoc,
+  nombreAnexo,
   nombreZip,
   nombresUnicos,
   papelDe,
@@ -96,9 +101,15 @@ igual("parte sin tildes ni símbolos", parteArchivo("Panadería «La Espiga» / 
 igual("parte vacía", parteArchivo("  ///  "), "");
 igual("parte larga recortada sin guion final", parteArchivo("a".repeat(59) + " b", 60), "a".repeat(59));
 const rt = docs.find((d) => d.codigo === "RT-011-26")!;
-igual("nombre del PDF", nombrePdf(rt), `RT-011-26_Ladrillera-Arcillas-del-Caribe_${rt.creado.slice(0, 10)}.pdf`);
-igual("nombre con cliente raro", nombrePdf({ ...acta, codigo: "ACT/001:26", datos: { ...acta.datos, cliente: '..\\..\\etc "x"' } } as Documento), "ACT-001-26_etc-x_2026-10-20.pdf");
-igual("sin cliente", nombrePdf({ ...acta, datos: { ...acta.datos, cliente: "" } } as Documento), "ACT-001-26_sin-cliente_2026-10-20.pdf");
+igual("nombre del PDF", nombrePdf(rt), `FO-GSST-22_RT-011-26_Ladrillera-Arcillas-del-Caribe_${rt.creado.slice(0, 10)}.pdf`);
+igual("nombre con cliente raro", nombrePdf({ ...acta, codigo: "ACT/001:26", datos: { ...acta.datos, cliente: '..\\..\\etc "x"' } } as Documento), "7PA-F1-13_ACT-001-26_etc-x_2026-10-20.pdf");
+igual("sin cliente", nombrePdf({ ...acta, datos: { ...acta.datos, cliente: "" } } as Documento), "7PA-F1-13_ACT-001-26_sin-cliente_2026-10-20.pdf");
+// Nomenclatura: código del formato (sin «por confirmar»; provisional, fuera) + consecutivo
+igual("código de formato limpio", [codigoFormatoArchivo("FO-COM-01 (por confirmar)"), codigoFormatoArchivo("FO-???-?? por confirmar"), codigoFormatoArchivo("FO-GSST-?? por confirmar"), codigoFormatoArchivo(""), codigoFormatoArchivo(" 7PA/F1-13 ")], ["FO-COM-01", "", "", "", "7PA/F1-13"]);
+igual("formato por tipo", [formatoArchivoDoc({ tipo: "reporte" }), formatoArchivoDoc({ tipo: "cotizacion" }), formatoArchivoDoc({ tipo: "requerimiento" })], ["FO-GSST-22", "FO-COM-01", ""]);
+igual("etiqueta", [etiquetaDoc(rt), etiquetaDoc({ tipo: "requerimiento", codigo: "REQ-003-26" })], ["FO-GSST-22 · RT-011-26", "REQ-003-26"]);
+igual("anexo descargado", [nombreAnexo({ tipo: "cotizacion", codigo: "COT-012-26" }, "Plano de instalación.JPG"), nombreAnexo({ tipo: "requerimiento", codigo: "REQ-003-26" }, "ficha técnica.v2.pdf"), nombreAnexo(rt, "sin extension")], ["FO-COM-01_COT-012-26_Plano-de-instalacion.jpg", "REQ-003-26_ficha-tecnica-v2.pdf", "FO-GSST-22_RT-011-26_sin-extension"]);
+igual("texto del pie (WinAnsi)", textoWinAnsi("FO-COM-01 · COT-012-26 · Anexo 1 de 2: Cámara “domo” 📷 ŝ"), "FO-COM-01 · COT-012-26 · Anexo 1 de 2: Cámara -domo- - s");
 igual("nombres únicos", nombresUnicos(["a.pdf", "b.pdf", "A.pdf", "a.pdf"]), ["a.pdf", "b.pdf", "A-2.pdf", "a-3.pdf"]);
 igual("zip", [nombreZip("2026-10"), nombreZip("x")], ["ControlOne_2026-10.zip", "ControlOne_mes.zip"]);
 igual("título de la impresión del mes", tituloMes("2026-10"), "ControlOne_2026-10");

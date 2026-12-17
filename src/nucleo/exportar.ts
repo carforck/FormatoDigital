@@ -13,6 +13,7 @@
  */
 import { clienteDoc, datosPara, formatoDe, infoDoc } from "@/modulos/registro";
 import { puedeVerDoc, puedeVerSensibles } from "@/nucleo/permisos";
+import { formatoEnVariante } from "@/nucleo/variantes";
 import type { Documento, Estado, TipoDoc, Usuario } from "@/nucleo/tipos";
 
 /** Estados que se exportan si no se elige otro: lo definitivo. */
@@ -105,10 +106,33 @@ export function parteArchivo(texto: string, max = 60): string {
     .replace(/-+$/, "");
 }
 
-/** «RT-011-26_Ladrillera-Arcillas-del-Caribe_2026-10-14.pdf». */
+/**
+ * Código del formato (nomenclatura) apto para nombres de archivo: sin «por confirmar» y vacío si
+ * todavía es provisional («FO-???-??»), para no sacar archivos con un código inventado.
+ */
+export function codigoFormatoArchivo(codigo?: string | null): string {
+  const c = (codigo ?? "").replace(/\(?\s*por confirmar\s*\)?/gi, "").trim();
+  return !c || c.includes("?") ? "" : c;
+}
+
+/** Nomenclatura del formato con que sale el documento (la de su variante, si tiene). */
+export const formatoArchivoDoc = (d: Pick<Documento, "tipo" | "variante">) => codigoFormatoArchivo(formatoEnVariante(formatoDe(d.tipo), d.tipo, d.variante).codigo);
+
+/** «FO-GSST-22 · RT-011-26»: nomenclatura y consecutivo, para títulos y pies de página. */
+export const etiquetaDoc = (d: Pick<Documento, "tipo" | "variante" | "codigo">) => [formatoArchivoDoc(d), d.codigo].filter(Boolean).join(" · ");
+
+/** Prefijo de todo archivo de un documento: «FO-GSST-22_RT-011-26». */
+const prefijoArchivo = (d: Pick<Documento, "tipo" | "variante" | "codigo">) => [parteArchivo(formatoArchivoDoc(d), 30), parteArchivo(d.codigo, 40) || "SIN-CODIGO"].filter(Boolean).join("_");
+
+/** «FO-GSST-22_RT-011-26_Ladrillera-Arcillas-del-Caribe_2026-10-14.pdf». */
 export function nombrePdf(d: Documento): string {
-  const partes = [parteArchivo(d.codigo, 40) || "SIN-CODIGO", parteArchivo(clienteDoc(d)) || "sin-cliente", fechaDoc(d)];
-  return `${partes.join("_")}.pdf`;
+  return `${[prefijoArchivo(d), parteArchivo(clienteDoc(d)) || "sin-cliente", fechaDoc(d)].join("_")}.pdf`;
+}
+
+/** Anexo descargado o dentro del ZIP: «FO-COM-01_COT-012-26_Plano-de-instalacion.jpg». */
+export function nombreAnexo(d: Pick<Documento, "tipo" | "variante" | "codigo">, nombre: string): string {
+  const m = /^(.*?)(\.[A-Za-z0-9]{1,8})?$/.exec(nombre) ?? ["", nombre, ""];
+  return `${prefijoArchivo(d)}_${parteArchivo(m[1] ?? "") || "anexo"}${(m[2] ?? "").toLowerCase()}`;
 }
 
 /** Nombres sin repetir dentro del ZIP: al repetido se le agrega «-2», «-3»… antes de la extensión. */

@@ -15,7 +15,7 @@ import { HojasDocumento } from "@/components/docs/HojasDocumento";
 import { equiposAtendidos, equiposIdsDe } from "@/modulos/equipos/logica";
 import { anexosDe, bytesDeDataUrl } from "@/nucleo/anexos";
 import { useDemo } from "@/nucleo/datos/DemoProvider";
-import { csvIndice, filasIndice, nombrePdf, nombresUnicos, papelDe, paraLote } from "@/nucleo/exportar";
+import { csvIndice, etiquetaDoc, filasIndice, nombreAnexo, nombrePdf, nombresUnicos, papelDe, paraLote } from "@/nucleo/exportar";
 import type { Documento } from "@/nucleo/tipos";
 
 export type FaseZip = { tipo: "listo" } | { tipo: "generando"; hecho: number; total: number; actual: string } | { tipo: "hecho"; url: string; nombre: string; n: number } | { tipo: "error"; texto: string };
@@ -70,8 +70,9 @@ export function useZipDocumentos(): {
   const pdfDocumento = async (d: Documento, revelarClaves: boolean) => {
     const { pdfDeHojas, unirAnexos } = await import("@/nucleo/exportar-pdf");
     const el = await dibujar(d, paraLote(u, d, revelarClaves).verSensibles);
-    const base = await pdfDeHojas(el, papelDe(d.tipo), () => cancelado.current);
-    return unirAnexos(base, anexosDe(d), papelDe(d.tipo));
+    const etiqueta = etiquetaDoc(d);
+    const base = await pdfDeHojas(el, papelDe(d.tipo), () => cancelado.current, etiqueta);
+    return unirAnexos(base, anexosDe(d), papelDe(d.tipo), etiqueta);
   };
 
   /** Descarga el PDF de un documento con sus anexos («PDF con anexos» del detalle y del listado). */
@@ -109,7 +110,7 @@ export function useZipDocumentos(): {
           const { pdf, sinUnir } = await pdfDocumento(d, revelarClaves);
           archivos.push({ nombre: nombres[i], datos: pdf });
           for (const a of sinUnir) {
-            if (a.src.startsWith("data:")) archivos.push({ nombre: `anexos/${d.codigo}/${a.nombre}`, datos: bytesDeDataUrl(a.src).buffer as ArrayBuffer });
+            if (a.src.startsWith("data:")) archivos.push({ nombre: `anexos/${d.codigo}/${nombreAnexo(d, a.nombre)}`, datos: bytesDeDataUrl(a.src).buffer as ArrayBuffer });
           }
         }
         setFase({ tipo: "generando", hecho: docs.length, total: docs.length, actual: "indice.csv" });

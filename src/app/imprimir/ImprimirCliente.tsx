@@ -20,7 +20,7 @@ import { HojasDocumento } from "@/components/docs/HojasDocumento";
 import { PlantillaCuentaCobro } from "@/modulos/cobros/PlantillaCuentaCobro";
 import { equiposAtendidos, equiposIdsDe } from "@/modulos/equipos/logica";
 import { clienteDoc, infoDoc, prefijoDe } from "@/modulos/registro";
-import { MAXIMO_EXPORTAR, esMes, filtrosDeQuery, papelDe, paraLote, seleccionarMes, tituloMes } from "@/nucleo/exportar";
+import { MAXIMO_EXPORTAR, esMes, formatoArchivoDoc, filtrosDeQuery, papelDe, paraLote, seleccionarMes, tituloMes } from "@/nucleo/exportar";
 import { hoy, useDemo } from "@/nucleo/datos/DemoProvider";
 import { CLAVE_ORIGEN_IMPRESION, leerBorradorImpresion, tituloArchivo } from "@/nucleo/impresion";
 import { puedeUsarTipo, puedeVerCuenta, puedeVerDoc, puedeVerSensibles } from "@/nucleo/permisos";
@@ -147,7 +147,7 @@ function Imprimir() {
           aviso = "Incluye cambios sin guardar — guárdalos para que queden en el documento.";
         // Sin guardar, el código es provisional (como en el generador); el archivo no lo lleva
         const codigo = guardado ? doc.codigo : `${prefijoDe(demo.config, doc.tipo)}-borrador-${hoy()}`;
-        titulo = tituloArchivo([codigo, info.formato.corto, clienteDoc(doc)]);
+        titulo = tituloArchivo([formatoArchivoDoc(doc), codigo, info.formato.corto, clienteDoc(doc)]);
         const equipos = equiposAtendidos(equiposIdsDe(doc), guardado ? demo.equiposVisibles : demo.equipos);
         // Claves del acta: impresas solo para quien puede verlas (el borrador es siempre del autor)
         const verSensibles = puedeVerSensibles(u, guardado ?? doc);

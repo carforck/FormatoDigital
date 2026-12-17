@@ -48,10 +48,12 @@ export async function esperarImagenes(raiz: HTMLElement): Promise<void> {
  * alta que el papel (hasta 30 %, como el permiso, que al imprimir se compacta), se reduce para que quepa; si es mucho más alta (un reporte con
  * muchas fotos), sigue en las páginas siguientes.
  */
-export async function pdfDeHojas(raiz: HTMLElement, papel: "A4" | "letter", cancelado: () => boolean): Promise<ArrayBuffer> {
+/** `titulo`: nomenclatura y consecutivo («FO-GSST-22 · RT-011-26»), en las propiedades del PDF. */
+export async function pdfDeHojas(raiz: HTMLElement, papel: "A4" | "letter", cancelado: () => boolean, titulo?: string): Promise<ArrayBuffer> {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
   const [anchoPt, altoPt] = PAPEL[papel];
   const pdf: JsPdf = new jsPDF({ unit: "pt", format: papel === "A4" ? "a4" : "letter", compress: true });
+  if (titulo) pdf.setProperties({ title: titulo, creator: "ControlOne by SOTEC" });
   let primera = true;
   /** Una página con la imagen arriba: a todo el ancho o, si se redujo, centrada. */
   const pagina = (src: string, ancho: number, alto: number) => {
@@ -144,13 +146,22 @@ async function imagenParaPdf(src: string): Promise<{ tipo: "jpg" | "png"; bytes:
  * van incrustados como archivos adjuntos del PDF (panel de adjuntos de Acrobat, Edge o Chrome).
  * Devuelve el PDF y los anexos que no se pudieron unir (p. ej. un PDF protegido), para el ZIP.
  */
-export async function unirAnexos(base: ArrayBuffer, anexos: import("@/nucleo/anexos").Anexo[], papel: "A4" | "letter"): Promise<{ pdf: ArrayBuffer; sinUnir: import("@/nucleo/anexos").Anexo[] }> {
+export async function unirAnexos(base: ArrayBuffer, anexos: import("@/nucleo/anexos").Anexo[], papel: "A4" | "letter", etiqueta?: string): Promise<{ pdf: ArrayBuffer; sinUnir: import("@/nucleo/anexos").Anexo[] }> {
   if (!anexos.length) return { pdf: base, sinUnir: [] };
-  const [{ PDFDocument }, { bytesDeDataUrl, claseAnexo }] = await Promise.all([import("pdf-lib"), import("@/nucleo/anexos")]);
+  const [{ PDFDocument, StandardFonts, rgb }, { bytesDeDataUrl, claseAnexo }] = await Promise.all([import("pdf-lib"), import("@/nucleo/anexos")]);
   const doc = await PDFDocument.load(base);
   const [anchoPt, altoPt] = PAPEL[papel];
   const margen = 36;
   const sinUnir: import("@/nucleo/anexos").Anexo[] = [];
+  // Pie de cada página anexa: nomenclatura, consecutivo y qué anexo es (impreso suelto, se sabe de qué documento es)
+  const fuente = etiqueta ? await doc.embedFont(StandardFonts.Helvetica) : null;
+  const total = anexos.filter((a) => a.src.startsWith("data:") && ["pdf", "imagen"].includes(claseAnexo(a.nombre))).length;
+  let numero = 0;
+  const marcar = (p: import("pdf-lib").PDFPage, nombre: string) => {
+    if (!fuente || !etiqueta) return;
+    const texto = textoWinAnsi(`${etiqueta} · Anexo ${numero} de ${total}: ${nombre}`).slice(0, 140);
+    p.drawText(texto, { x: 24, y: 12, size: 7.5, font: fuente, color: rgb(0.39, 0.45, 0.55) });
+  };
   for (const a of anexos) {
     if (!a.src.startsWith("data:")) {
       sinUnir.push(a);
@@ -161,7 +172,8 @@ export async function unirAnexos(base: ArrayBuffer, anexos: import("@/nucleo/ane
       if (clase === "pdf") {
         const otro = await PDFDocument.load(bytesDeDataUrl(a.src), { ignoreEncryption: true });
         const paginas = await doc.copyPages(otro, otro.getPageIndices());
-        paginas.forEach((p) => doc.addPage(p));
+        numero++;
+        paginas.forEach((p) => marcar(doc.addPage(p), a.nombre));
       } else if (clase === "imagen") {
         const { tipo, bytes } = await imagenParaPdf(a.src);
         const img = tipo === "jpg" ? await doc.embedJpg(bytes) : await doc.embedPng(bytes);
@@ -170,6 +182,8 @@ export async function unirAnexos(base: ArrayBuffer, anexos: import("@/nucleo/ane
         const h = img.height * escala;
         const p = doc.addPage([anchoPt, altoPt]);
         p.drawImage(img, { x: (anchoPt - w) / 2, y: altoPt - margen - h, width: w, height: h });
+        numero++;
+        marcar(p, a.nombre);
       } else {
         await doc.attach(bytesDeDataUrl(a.src), a.nombre, { mimeType: a.mime, description: `Anexo: ${a.nombre}`, creationDate: new Date(a.fecha), modificationDate: new Date(a.fecha) });
         // También va suelto en el ZIP: no todos los visores muestran los adjuntos del PDF
@@ -181,6 +195,11 @@ export async function unirAnexos(base: ArrayBuffer, anexos: import("@/nucleo/ane
   }
   const bytes = await doc.save();
   return { pdf: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, sinUnir };
+}
+
+/** Texto que la fuente estándar del PDF (WinAnsi) puede escribir: conserva tildes y «·», quita lo demás. */
+export function textoWinAnsi(t: string): string {
+  return t.replace(/[^\x20-\x7E\u00A0-\u00FF]/gu, (c) => c.normalize("NFD").replace(/[^\x20-\x7E]/g, "") || "-");
 }
 
 /** ZIP con los PDF (nombre → contenido) y el índice. */

@@ -1824,7 +1824,7 @@ async function impresion(b, errores) {
   await p.waitForFunction(() => location.pathname.startsWith("/imprimir"));
   await lista();
   await sleep(300);
-  ok((await p.title()).startsWith(`${codigo} · Cotización`), `el título (nombre del PDF) empieza por el consecutivo ${codigo}`);
+  ok((await p.title()).startsWith(`FO-COM-01 · ${codigo} · Cotización`), `el título (nombre del PDF) lleva la nomenclatura y el consecutivo ${codigo} (${await p.title()})`);
   const enImpresion = await hoja();
   ok(enImpresion === enDetalle && enImpresion.includes("Ladrillera Arcillas del Caribe") && /Total \$ [\d.]+/.test(enImpresion) && enImpresion.includes("Aceptación del cliente"), "la hoja trae el cliente, los totales y la aceptación, igual que el detalle");
   ok((await p.evaluate(() => window.__impresiones)) === 1, "imprime automáticamente una sola vez");
@@ -1854,7 +1854,7 @@ async function impresion(b, errores) {
   const borrador = await hoja();
   ok(new URL(p.url()).searchParams.has("borrador") && borrador.includes("Ladrillera Arcillas del Caribe"), "un borrador sin guardar imprime lo que se diligenció");
   ok((await p.evaluate(() => document.body.innerText)).includes("Borrador sin guardar"), "avisa que el borrador no está guardado");
-  ok(/^COT-borrador-\d{4}-\d{2}-\d{2}/.test(await p.title()), "el PDF del borrador se llama COT-borrador-<fecha>");
+  ok(/^FO-COM-01 · COT-borrador-\d{4}-\d{2}-\d{2}/.test(await p.title()), "el PDF del borrador se llama FO-COM-01 · COT-borrador-<fecha>");
   const fb = await enFlujo();
   ok(fb.zona === "static" && fb.malos.length === 0, "el borrador también queda en el flujo en papel");
   await clic(p, "Volver");
@@ -2157,7 +2157,7 @@ async function variantes(b, errores) {
   await p.waitForSelector("[data-impresion-lista]", { timeout: 20000 });
   await sleep(300);
   h = await hoja();
-  ok((await p.title()).startsWith(`${guardado.codigo} · Reporte técnico`), `el PDF se llama con el consecutivo (${await p.title()})`);
+  ok(/^\S+ · /.test(await p.title()) && (await p.title()).includes(` · ${guardado.codigo} · Reporte técnico`), `el PDF se llama con la nomenclatura y el consecutivo (${await p.title()})`);
   ok((await vista()).logo && h.includes("REPORTE DE MANTENIMIENTO DE SEGURIDAD ELECTRÓNICA") && h.includes("FORMA: 7PA/F1-15"), "/imprimir sale con el formato de FORTOX");
   await foto("imprimir-fortox");
   ok(await p.evaluate(() => ![...document.querySelectorAll(".doc-print, .doc-print *")].some((e) => getComputedStyle(e).backgroundImage.includes("gradient"))), "la hoja de FORTOX no usa degradados (el «cuadro negro» al imprimir)");
@@ -2610,7 +2610,7 @@ async function epp(b, errores) {
   await p.goto(`${BASE}/imprimir?doc=${id}&volver=/app/documentos`, { waitUntil: "networkidle0" });
   await p.waitForSelector("[data-impresion-lista]", { timeout: 20000 });
   await sleep(300);
-  ok((await p.title()).startsWith(aprobado.codigo), `el PDF se llama con el consecutivo (${await p.title()})`);
+  ok((await p.title()).includes(aprobado.codigo), `el PDF se llama con el consecutivo (${await p.title()})`);
   // Carta a 96 ppp: 816 × 1056 px (@page sin margen); la hoja impresa debe caber en una
   await p.setViewport({ width: 816, height: 1056 });
   await p.emulateMediaType("print");
@@ -4086,9 +4086,9 @@ async function exportar(b, errores) {
   ok(z.nombre === "ControlOne_2026-10.zip", `el ZIP se llama ControlOne_2026-10.zip (${z.nombre})`);
   ok(z.pdfs.length === 6 && z.archivos.length === 7, `6 PDF + indice.csv (${z.archivos.join(", ")})`);
   ok(z.pdfs.every((x) => /^[A-Z]+-\d{3}-\d{2}_[A-Za-z0-9-]+_\d{4}-\d{2}-\d{2}\.pdf$/.test(x.nombre)), "nombres <CODIGO>_<cliente>_<fecha>.pdf sin tildes ni espacios");
-  ok(z.pdfs.some((x) => x.nombre === "ACT-901-26_Centro-Comercial-Mirador-de-la-Bahia_2026-10-20.pdf"), "el acta con su nombre sanitizado");
+  ok(z.pdfs.some((x) => x.nombre === "7PA-F1-13_ACT-901-26_Centro-Comercial-Mirador-de-la-Bahia_2026-10-20.pdf"), "el acta con su nombre sanitizado");
   ok(z.pdfs.every((x) => x.pdf && x.paginas >= 1), `cada archivo es un PDF con páginas (${z.pdfs.map((x) => x.paginas).join("/")})`);
-  ok((z.pdfs.find((x) => x.nombre.startsWith("ACT-901-26")) || {}).paginas >= 2, "el acta sale con sus dos hojas");
+  ok((z.pdfs.find((x) => x.nombre.includes("_ACT-901-26_")) || {}).paginas >= 2, "el acta sale con sus dos hojas");
   const lineas = z.csv.replace(/^﻿/, "").trimEnd().split("\r\n");
   ok(lineas[0] === "codigo,tipo,cliente,fecha,estado,autor,archivo" && lineas.length === 7, `indice.csv: cabecera y 6 filas (${lineas.length - 1})`);
   ok(z.pdfs.every((x) => lineas.some((l) => l.startsWith(x.nombre.split("_")[0] + ",") && l.endsWith(x.nombre))), "cada PDF está en el índice con su código y archivo");
@@ -4145,7 +4145,7 @@ async function exportar(b, errores) {
   await sleep(150);
   ok((await cuenta()) === 1 && !(await p.evaluate(() => document.querySelector("[data-revelar-claves]"))), "técnico: 1 documento y sin casilla de claves");
   const zt = await zip();
-  ok(zt.pdfs.length === 1 && zt.pdfs[0].nombre.startsWith("LG-001-26_") && zt.csv.includes("LG-001-26"), `técnico en el celular: ZIP con su PDF (${zt.pdfs.map((x) => x.nombre).join(", ")})`);
+  ok(zt.pdfs.length === 1 && zt.pdfs[0].nombre.startsWith("FO-GSST-25_LG-001-26_") && zt.csv.includes("LG-001-26"), `técnico en el celular: ZIP con su PDF (${zt.pdfs.map((x) => x.nombre).join(", ")})`);
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "el diálogo no desborda a 390 px");
 
   // 6. Cliente: los suyos
@@ -4155,7 +4155,7 @@ async function exportar(b, errores) {
   await sleep(150);
   ok(!(await p.evaluate(() => document.querySelector('[data-exportar-mes] select[aria-label="Cliente"]'))), "cliente: sin filtro de cliente");
   const zc = await zip();
-  ok(zc.pdfs.length >= 1 && zc.pdfs.every((x) => x.nombre.includes("_Ladrillera-Arcillas-del-Caribe_")) && !zc.pdfs.some((x) => x.nombre.startsWith("LG-")), `cliente: solo sus documentos visibles (${zc.pdfs.map((x) => x.nombre.split("_")[0]).join(", ")})`);
+  ok(zc.pdfs.length >= 1 && zc.pdfs.every((x) => x.nombre.includes("_Ladrillera-Arcillas-del-Caribe_")) && !zc.pdfs.some((x) => x.nombre.includes("_LG-")), `cliente: solo sus documentos visibles (${zc.pdfs.map((x) => x.nombre.split("_")[0]).join(", ")})`);
   await p.goto(`${BASE}/imprimir?mes=2026-10&cliente=c-tango&auto=0`, { waitUntil: "networkidle0" });
   await sleep(600);
   ok((await p.evaluate(() => document.body.innerText)).includes("No hay documentos de ese mes"), "cliente: no imprime los de otro cliente");
@@ -4427,6 +4427,8 @@ async function plano(b, errores) {
   ok(an && an.mime === "image/jpeg" && an.src.startsWith("data:image/jpeg") && an.plano?.equipos.length === 3 && an.plano.metrosAncho === 28, `el requerimiento enviado guarda la imagen del plano y su dibujo (${JSON.stringify(an && { mime: an.mime, src: an.src.slice(0, 22), equipos: an.plano?.equipos.length, m: an.plano?.metrosAncho })})`);
   ok(an?.plano?.cables[0]?.puntos[0]?.equipoId && an.plano.cables[0].puntos[2]?.equipoId, "los extremos del cable quedan amarrados al grabador y a la cámara");
   ok((await p.evaluate(() => document.querySelector("main").innerText)).includes("Plano de instalación.jpg"), "el detalle del requerimiento muestra el plano anexo");
+  const bajada = await p.evaluate(() => [...document.querySelectorAll("a[download]")].map((x) => x.getAttribute("download")).find((n) => n.includes("Plano")));
+  ok(bajada === `${req.codigo}_Plano-de-instalacion.jpg`, `el plano se descarga con el consecutivo (${bajada})`);
 
   // 3. Administración: lo convierte y el plano llega a la cotización; lo vuelve a editar
   await comoUsuario(p, "u-adm");

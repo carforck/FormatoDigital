@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { ACEPTA, MAX_ANEXOS, MAX_BYTES_ANEXO, anexosDe, claseAnexo, leerArchivo, tamano, validarAnexos, type Anexo } from "@/nucleo/anexos";
 import { ahora, useDemo } from "@/nucleo/datos/DemoProvider";
 import { puedeAnexar } from "@/nucleo/permisos";
+import { nombreAnexo } from "@/nucleo/exportar";
 import type { Documento } from "@/nucleo/tipos";
 
 const ICONO = { pdf: FileText, word: FileText, excel: FileSpreadsheet, imagen: FileImage, otro: Paperclip } as const;
@@ -102,7 +103,7 @@ export function Anexos({ doc }: { doc: Documento }) {
                     {tamano(a.bytes)} · {demo.usuarios.find((x) => x.id === a.porId)?.nombre ?? "—"}
                   </span>
                 </span>
-                <a href={a.src} download={a.nombre} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900" title="Descargar" aria-label={`Descargar ${a.nombre}`}>
+                <a href={a.src} download={nombreAnexo(doc, a.nombre)} className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900" title="Descargar" aria-label={`Descargar ${a.nombre}`}>
                   <Download className="h-4 w-4" />
                 </a>
                 {puede && (
